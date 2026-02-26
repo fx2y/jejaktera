@@ -44,7 +44,33 @@ describe("timeline assembler", () => {
         completed_at_epoch_ms: undefined,
       },
     ]);
-    expect(graph.edges).toEqual([{ id: "e:wf-1:0", source: "wf-1:0", target: "wf-1:1" }]);
+    expect(graph.edges).toEqual([{ id: "e:wf-1:seq:0", source: "wf-1:0", target: "wf-1:1" }]);
+  });
+
+  it("includes attachment references and child workflow edges", () => {
+    const graph = buildTimelineGraph(
+      "wf-parent",
+      "SUCCESS",
+      [
+        {
+          function_id: 0,
+          function_name: "step1",
+          output: null,
+          error: null,
+          started_at_epoch_ms: null,
+          completed_at_epoch_ms: null,
+          child_workflow_id: "wf-child-1",
+        },
+      ],
+      [{ type: "artifact", id: 42, function_id: 0 }],
+    );
+
+    expect(graph.nodes[0]?.attachments).toEqual([{ type: "artifact", id: 42 }]);
+    expect(graph.edges).toContainEqual({
+      id: "e:wf-parent:child:0",
+      source: "wf-parent:0",
+      target: "wf-child-1:0",
+    });
   });
 
   it("marks node as ERROR when step has error payload", () => {

@@ -1,4 +1,4 @@
-import { getSystemPool } from "../db/pools.js";
+import { getSystemPool, getAppPool } from "../db/pools.js";
 import { toInt, toNullableInt } from "./repoUtils.js";
 
 interface OperationOutputDbRow {
@@ -38,6 +38,63 @@ export const listWorkflowSteps = async (workflowId: string): Promise<WorkflowSte
     started_at_epoch_ms: toNullableInt(row.started_at_epoch_ms),
     completed_at_epoch_ms: toNullableInt(row.completed_at_epoch_ms),
     child_workflow_id: row.child_workflow_id,
+  }));
+};
+
+export interface AttachmentPointer {
+  type: "artifact" | "derivation" | "receipt";
+  id: string | number;
+  function_id: number;
+}
+
+export const listAttachmentsForWorkflow = async (workflowId: string): Promise<AttachmentPointer[]> => {
+  const attachments: AttachmentPointer[] = [];
+
+  const [artifacts, derivations, receipts] = await Promise.all([
+    getAppPool().query<{ id: string | number; function_id: string | number }>(
+      "select id, function_id from artifact where wf_uuid = $1",
+      [workflowId],
+    ),
+    getAppPool().query<{ id: string | number; function_id: string | number }>(
+      "select id, function_id from derivation where wf_uuid = $1",
+      [workflowId],
+    ),
+    getAppPool().query<{ id: string | number; function_id: string | number }>(
+      "select id, function_id from receipt_bundle where wf_uuid = $1",
+      [workflowId],
+    ),
+  ]);
+
+  for (const row of artifacts.rows) {
+    attachments.push({ type: "artifact", id: toInt(row.id), function_id: toInt(row.function_id) });
+  }
+  for (const row of derivations.rows) {
+    attachments.push({ type: "derivation", id: toInt(row.id), function_id: toInt(row.function_id) });
+  }
+  for (const row of receipts.rows) {
+    attachments.push({ type: "receipt", id: toInt(row.id), function_id: toInt(row.function_id) });
+  }
+
+  return attachments;
+};
+
+export const listReceiptBundlesForWorkflow = async (workflowId: string) => {
+  const result = await getAppPool().query<{
+    id: string | number;
+    kind: string;
+    blob_sha256: string;
+    wf_uuid: string;
+    function_id: string | number;
+  }>("select id, kind, blob_sha256, wf_uuid, function_id from receipt_bundle where wf_uuid = $1 order by function_id", [
+    workflowId,
+  ]);
+
+  return result.rows.map((row) => ({
+    id: toInt(row.id),
+    kind: row.kind,
+    blob_sha256: row.blob_sha256,
+    wf_uuid: row.wf_uuid,
+    function_id: toInt(row.function_id),
   }));
 };
 

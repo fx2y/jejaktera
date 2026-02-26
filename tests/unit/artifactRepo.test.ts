@@ -28,7 +28,13 @@ describe("artifact repository", () => {
     expect(artifact).toEqual({
       id: 7,
       receipt_id: "receipt-v2",
-      receipts_blob_hash: "sha-v2",
+      root_sha256: "sha-v2",
+      type: undefined,
+      title: undefined,
+      scope: undefined,
+      owner_id: undefined,
+      wf_uuid: undefined,
+      function_id: NaN,
     });
   });
 
@@ -51,6 +57,7 @@ describe("artifact repository", () => {
       id: 11,
       receipt_id: "receipt-legacy",
       receipts_blob_hash: "sha-legacy",
+      root_sha256: "sha-legacy",
     });
   });
 

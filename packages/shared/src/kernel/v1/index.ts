@@ -64,6 +64,14 @@ export const TimelineNodeSchema = z
     error: z.unknown().nullable().optional(),
     started_at_epoch_ms: z.number().int().nullable().optional(),
     completed_at_epoch_ms: z.number().int().nullable().optional(),
+    attachments: z
+      .array(
+        z.object({
+          type: z.enum(["artifact", "derivation", "receipt"]),
+          id: z.union([z.string(), z.number()]),
+        }),
+      )
+      .optional(),
   })
   .strict();
 
@@ -94,7 +102,24 @@ export const ArtifactResSchema = z
   .object({
     artifact_id: z.number().int().positive(),
     receipt_id: z.string(),
-    receipts_blob_hash: z.string(),
+    type: z.string().optional(),
+    title: z.string().optional(),
+    root_sha256: z.string(),
+    scope: z.enum(["priv", "team", "org"]).optional(),
+    owner_id: z.string().optional(),
+    wf_uuid: z.string().optional(),
+    function_id: z.number().int().optional(),
+    receipts_blob_hash: z.string().optional(), // Legacy compat
+  })
+  .strict();
+
+export const ReceiptBundleSchema = z
+  .object({
+    id: z.number().int().positive(),
+    kind: z.string(),
+    blob_sha256: z.string(),
+    wf_uuid: z.string(),
+    function_id: z.number().int(),
   })
   .strict();
 
@@ -103,6 +128,7 @@ export const ReceiptsResSchema = z
     cites: z.array(z.unknown()),
     excerpts: z.array(z.unknown()),
     checks: z.array(z.unknown()),
+    bundles: z.array(ReceiptBundleSchema).optional(),
   })
   .strict();
 
@@ -117,4 +143,5 @@ export type TimelineEdge = z.infer<typeof TimelineEdgeSchema>;
 export type TimelineRes = z.infer<typeof TimelineResSchema>;
 export type ArtifactParams = z.infer<typeof ArtifactParamsSchema>;
 export type ArtifactRes = z.infer<typeof ArtifactResSchema>;
+export type ReceiptBundle = z.infer<typeof ReceiptBundleSchema>;
 export type ReceiptsRes = z.infer<typeof ReceiptsResSchema>;

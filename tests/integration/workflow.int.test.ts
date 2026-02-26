@@ -107,29 +107,39 @@ describe("integration ring", () => {
       throw new Error("artifact id missing");
     }
 
-    const steps = await fetchJson<{ steps: unknown[] }>(
-      `${apiBaseUrl}/wf/${started.workflow_id}/steps`,
-    );
+    const steps = await fetchJson<{ steps: unknown[] }>(`${apiBaseUrl}/wf/${started.workflow_id}/steps`);
     expect(steps.steps.length).toBeGreaterThan(0);
 
-    const timeline = await fetchJson<{ nodes: unknown[] }>(
+    const timeline = await fetchJson<{ nodes: Array<{ attachments?: unknown[] }> }>(
       `${apiBaseUrl}/wf/${started.workflow_id}/timeline`,
     );
     expect(timeline.nodes.length).toBeGreaterThan(0);
+    const nodesWithAttachments = timeline.nodes.filter((n) => n.attachments && n.attachments.length > 0);
+    expect(nodesWithAttachments.length).toBeGreaterThan(0);
 
-    const receipts = await fetchJson<{ cites: unknown[]; excerpts: unknown[]; checks: unknown[] }>(
-      `${apiBaseUrl}/wf/${started.workflow_id}/receipts`,
-    );
-    // Receipts might have dummy data now
-    expect(receipts.cites).toBeDefined();
+    const receipts = await fetchJson<{
+      cites: unknown[];
+      excerpts: unknown[];
+      checks: unknown[];
+      bundles?: unknown[];
+    }>(`${apiBaseUrl}/wf/${started.workflow_id}/receipts`);
+    expect(receipts.bundles).toBeDefined();
+    expect(receipts.bundles?.length).toBeGreaterThan(0);
 
     const artifactResponse = await fetchJson<{
       artifact_id: number;
       receipt_id: string;
-      receipts_blob_hash: string;
+      type: string;
+      title: string;
+      root_sha256: string;
+      wf_uuid: string;
+      function_id: number;
     }>(`${apiBaseUrl}/artifact/${artifactId}`);
     expect(artifactResponse.artifact_id).toBe(artifactId);
     expect(artifactResponse.receipt_id).toBe(receiptId);
+    expect(artifactResponse.type).toBeDefined();
+    expect(artifactResponse.root_sha256).toBeDefined();
+    expect(artifactResponse.wf_uuid).toBe(started.workflow_id);
 
     // C3_11: Assert ordered + contiguous operation_outputs.
     const outputs = await sysPool.query<{

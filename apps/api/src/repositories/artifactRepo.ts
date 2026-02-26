@@ -65,13 +65,19 @@ export const createArtifact = async (artifact: Omit<ArtifactV2Row, "id">): Promi
   return toInt(row.id);
 };
 
-export const getArtifactById = async (id: number): Promise<ArtifactRow | null> => {
+export const getArtifactById = async (id: number): Promise<Partial<ArtifactV2Row> & { id: number; receipts_blob_hash?: string } | null> => {
   const result = await getAppPool().query<{
     id: number | string;
     receipt_id: string;
+    type: string;
+    title: string;
     root_sha256: string;
+    scope: "priv" | "team" | "org";
+    owner_id: string;
+    wf_uuid: string;
+    function_id: number | string;
   }>(
-    `select id, receipt_id, root_sha256
+    `select id, receipt_id, type, title, root_sha256, scope, owner_id, wf_uuid, function_id
        from artifact
       where id = $1`,
     [id],
@@ -81,7 +87,13 @@ export const getArtifactById = async (id: number): Promise<ArtifactRow | null> =
     return {
       id: toInt(row.id),
       receipt_id: row.receipt_id,
-      receipts_blob_hash: row.root_sha256,
+      type: row.type,
+      title: row.title,
+      root_sha256: row.root_sha256,
+      scope: row.scope,
+      owner_id: row.owner_id,
+      wf_uuid: row.wf_uuid,
+      function_id: toInt(row.function_id),
     };
   }
 
@@ -92,8 +104,11 @@ export const getArtifactById = async (id: number): Promise<ArtifactRow | null> =
     [id],
   );
   if (!legacyResult.rowCount || !legacyResult.rows[0]) return null;
+  const legacyRow = legacyResult.rows[0];
   return {
-    ...legacyResult.rows[0],
-    id: toInt(legacyResult.rows[0].id),
+    id: toInt(legacyRow.id),
+    receipt_id: legacyRow.receipt_id,
+    receipts_blob_hash: legacyRow.receipts_blob_hash,
+    root_sha256: legacyRow.receipts_blob_hash, // Map legacy hash to root_sha256 for DTO
   };
 };
