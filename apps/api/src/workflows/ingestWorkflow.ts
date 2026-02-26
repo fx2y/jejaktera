@@ -1,6 +1,8 @@
 import { DBOS } from "@dbos-inc/dbos-sdk";
+import { createHash } from "node:crypto";
 import { env } from "../config/env.js";
 import { createArtifact } from "../repositories/artifactRepo.js";
+import { createDerivation } from "../repositories/derivationRepo.js";
 import { writeReceiptBundle } from "../repositories/receiptBundleRepo.js";
 import { insertSideEffectOnce } from "../repositories/sideEffectRepo.js";
 import { type BlobRef, putBlob } from "../services/blobService.js";
@@ -31,6 +33,21 @@ const stepCreateArtifact = DBOS.registerStep(
     });
   },
   { name: "create_artifact" },
+);
+
+const stepWriteDerivation = DBOS.registerStep(
+  async (args: { receipt_id: string; blob_sha256: string }): Promise<number> => {
+    const paramsSha = createHash("sha256").update(args.receipt_id).digest("hex");
+    return createDerivation({
+      transform: "ingest_receipt",
+      params_sha: paramsSha,
+      in_sha256: [args.blob_sha256],
+      out_sha256: [args.blob_sha256],
+      wf_uuid: DBOS.workflowID as string,
+      function_id: DBOS.stepID as number,
+    });
+  },
+  { name: "write_derivation" },
 );
 
 const stepWriteReceiptBundle = DBOS.registerStep(
@@ -78,6 +95,7 @@ const stepProbeNoRetryHttp = DBOS.registerStep(
 export interface IngestResult {
   workflowId: string;
   artifactId: number;
+  derivationId: number;
   blob: BlobRef;
   probe: {
     ok: boolean;
@@ -99,6 +117,12 @@ const ingestReceiptWorkflowFn = async (
   const blob = await stepPutBlob(buf, "text/plain");
 
   // 2. Create artifact pointing to it
+  const derivationId = await stepWriteDerivation({
+    receipt_id: receiptId,
+    blob_sha256: blob.sha256,
+  });
+
+  // 3. Create artifact pointing to it
   const artifactId = await stepCreateArtifact({
     receipt_id: receiptId,
     type: "receipt",
@@ -108,7 +132,7 @@ const ingestReceiptWorkflowFn = async (
     owner_id: "system",
   });
 
-  // 3. Write dummy receipt bundle for timeline test
+  // 4. Write dummy receipt bundle for timeline test
   await stepWriteReceiptBundle({
     kind: "citations",
     blob_sha256: blob.sha256,
@@ -122,6 +146,7 @@ const ingestReceiptWorkflowFn = async (
   return {
     workflowId,
     artifactId,
+    derivationId,
     blob,
     probe,
   };

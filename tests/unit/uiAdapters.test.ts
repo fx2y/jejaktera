@@ -47,11 +47,12 @@ describe("UI Adapters (Cycle 4 Proof)", () => {
 
     // Proof 4: Edge connectivity
     expect(edges).toHaveLength(1);
+    expect(edges[0]?.id).toBe("e1");
     expect(edges[0]?.source).toBe("wf-1:0");
   });
 
   it("handles empty nodes/edges gracefully", () => {
-    const { nodes, edges } = transformTimelineToFlow({ nodes: [], edges: [] } as any);
+    const { nodes, edges } = transformTimelineToFlow({ nodes: [], edges: [] });
     expect(nodes).toEqual([]);
     expect(edges).toEqual([]);
   });

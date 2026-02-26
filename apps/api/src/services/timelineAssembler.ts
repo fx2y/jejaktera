@@ -4,8 +4,8 @@ export interface TimelineNode {
   id: string;
   label: string;
   status: string;
-  output?: any | undefined;
-  error?: any | undefined;
+  output?: unknown | undefined;
+  error?: unknown | undefined;
   started_at_epoch_ms?: number | undefined;
   completed_at_epoch_ms?: number | undefined;
   attachments?: { type: "artifact" | "derivation" | "receipt"; id: string | number }[] | undefined;

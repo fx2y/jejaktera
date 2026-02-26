@@ -1,6 +1,8 @@
 import { getSystemPool, getAppPool } from "../db/pools.js";
 import { toInt, toNullableInt } from "./repoUtils.js";
 
+const MAX_ROWS_PER_WORKFLOW = 512;
+
 interface OperationOutputDbRow {
   function_id: number | string;
   function_name: string;
@@ -26,8 +28,9 @@ export const listWorkflowSteps = async (workflowId: string): Promise<WorkflowSte
     `select function_id,function_name,output,error,started_at_epoch_ms,completed_at_epoch_ms,child_workflow_id
        from dbos.operation_outputs
       where workflow_uuid = $1
-      order by function_id`,
-    [workflowId],
+      order by function_id asc
+      limit $2`,
+    [workflowId, MAX_ROWS_PER_WORKFLOW],
   );
 
   return result.rows.map((row) => ({
@@ -54,16 +57,28 @@ export const listAttachmentsForWorkflow = async (
 
   const [artifacts, derivations, receipts] = await Promise.all([
     getAppPool().query<{ id: string | number; function_id: string | number }>(
-      "select id, function_id from artifact where wf_uuid = $1",
-      [workflowId],
+      `select id, function_id
+         from artifact
+        where wf_uuid = $1
+        order by function_id asc, id asc
+        limit $2`,
+      [workflowId, MAX_ROWS_PER_WORKFLOW],
     ),
     getAppPool().query<{ id: string | number; function_id: string | number }>(
-      "select id, function_id from derivation where wf_uuid = $1",
-      [workflowId],
+      `select id, function_id
+         from derivation
+        where wf_uuid = $1
+        order by function_id asc, id asc
+        limit $2`,
+      [workflowId, MAX_ROWS_PER_WORKFLOW],
     ),
     getAppPool().query<{ id: string | number; function_id: string | number }>(
-      "select id, function_id from receipt_bundle where wf_uuid = $1",
-      [workflowId],
+      `select id, function_id
+         from receipt_bundle
+        where wf_uuid = $1
+        order by function_id asc, id asc
+        limit $2`,
+      [workflowId, MAX_ROWS_PER_WORKFLOW],
     ),
   ]);
 
@@ -81,7 +96,11 @@ export const listAttachmentsForWorkflow = async (
     attachments.push({ type: "receipt", id: toInt(row.id), function_id: toInt(row.function_id) });
   }
 
-  return attachments;
+  return attachments.sort((a, b) => {
+    if (a.function_id !== b.function_id) return a.function_id - b.function_id;
+    if (a.type !== b.type) return a.type.localeCompare(b.type);
+    return String(a.id).localeCompare(String(b.id));
+  });
 };
 
 export const listReceiptBundlesForWorkflow = async (workflowId: string) => {
@@ -92,8 +111,12 @@ export const listReceiptBundlesForWorkflow = async (workflowId: string) => {
     wf_uuid: string;
     function_id: string | number;
   }>(
-    "select id, kind, blob_sha256, wf_uuid, function_id from receipt_bundle where wf_uuid = $1 order by function_id",
-    [workflowId],
+    `select id, kind, blob_sha256, wf_uuid, function_id
+       from receipt_bundle
+      where wf_uuid = $1
+      order by function_id asc, id asc
+      limit $2`,
+    [workflowId, MAX_ROWS_PER_WORKFLOW],
   );
 
   return result.rows.map((row) => ({
@@ -127,7 +150,9 @@ export const getWorkflowStatus = async (workflowId: string): Promise<WorkflowSta
   }>(
     `select workflow_uuid,status,authenticated_user,assumed_role,class_name,config_name,created_at
        from dbos.workflow_status
-      where workflow_uuid = $1`,
+      where workflow_uuid = $1
+      order by created_at desc
+      limit 1`,
     [workflowId],
   );
 

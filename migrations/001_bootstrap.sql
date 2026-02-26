@@ -77,6 +77,20 @@ set receipt_id = id::text
 where receipt_id is null;
 alter table artifact alter column receipt_id set not null;
 
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'artifact_wf_fn_unique') then
+    alter table artifact add constraint artifact_wf_fn_unique unique (wf_uuid, function_id);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'receipt_bundle_wf_fn_unique') then
+    alter table receipt_bundle add constraint receipt_bundle_wf_fn_unique unique (wf_uuid, function_id);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'derivation_wf_fn_unique') then
+    alter table derivation add constraint derivation_wf_fn_unique unique (wf_uuid, function_id);
+  end if;
+end
+$$;
+
 create index if not exists deriv_wf_fn_idx on derivation(wf_uuid,function_id);
 create index if not exists art_wf_fn_idx  on artifact(wf_uuid,function_id);
 create index if not exists rcpt_wf_fn_idx on receipt_bundle(wf_uuid,function_id);

@@ -152,6 +152,7 @@ const main = async (): Promise<void> => {
 
     const expectedUserStepNames = [
       "put_blob",
+      "write_derivation",
       "create_artifact",
       "write_receipt_bundle",
       "record_side_effect_phase_1",

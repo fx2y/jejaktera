@@ -1,42 +1,44 @@
 import { Pool } from "pg";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { seedCompletedWorkflow, startKernelApp, stopKernelApp } from "./helpers/workflowHarness.js";
 
+const apiBaseUrl = process.env.API_BASE_URL ?? "http://127.0.0.1:18081";
 const sysDbUrl =
   process.env.DBOS_SYSTEM_DATABASE_URL ?? "postgresql://postgres:postgres@localhost:55432/dbos_sys";
 const sysPool = new Pool({ connectionString: sysDbUrl });
 
+let seededWorkflowId = "";
+
 describe("payload discipline", () => {
-  it("ensures all operation outputs are bounded (pointer-only)", async () => {
-    // Check if table exists first
-    const tableCheck = await sysPool.query(
-      "SELECT 1 FROM information_schema.tables WHERE table_schema = 'dbos' AND table_name = 'operation_outputs'",
+  beforeAll(async () => {
+    await startKernelApp(apiBaseUrl);
+    seededWorkflowId = await seedCompletedWorkflow(apiBaseUrl, {
+      receipt_id: `payload-proof-${Date.now()}`,
+      delay_ms: 100,
+      workflow_id: `wf-payload-proof-${Date.now()}`,
+    });
+  });
+
+  afterAll(async () => {
+    await stopKernelApp(apiBaseUrl);
+    await sysPool.end();
+  });
+
+  it("fails loud unless a real workflow has pointer-sized operation outputs", async () => {
+    const rows = await sysPool.query<{ function_name: string; size: number }>(
+      `select function_name, length(coalesce(output::text, 'null'))::int as size
+         from dbos.operation_outputs
+        where workflow_uuid = $1
+        order by function_id asc`,
+      [seededWorkflowId],
     );
-    if (tableCheck.rowCount === 0) {
-      console.warn("dbos.operation_outputs table does not exist yet. Skipping check.");
-      return;
-    }
 
-    const result = await sysPool.query<{ function_name: string; size: number }>(
-      "SELECT function_name, length(output) as size FROM dbos.operation_outputs",
-    );
-
-    // We expect some outputs to exist if tests ran
-    if (result.rows.length === 0) {
-      console.warn("No operation outputs found to check. Run a workflow first.");
-    }
-
-    for (const row of result.rows) {
-      // 1024 bytes is a reasonable upper bound for "pointer-only" metadata
+    expect(rows.rowCount, "expected at least one workflow output row").toBeGreaterThan(0);
+    for (const row of rows.rows) {
       expect(
         row.size,
         `Step ${row.function_name} output is too large: ${row.size} bytes`,
-      ).toBeLessThan(1024);
+      ).toBeLessThanOrEqual(1024);
     }
-  });
-
-  it("fails if we try to return a large object from a step (conceptual/future)", () => {
-    // This is a policy assertion. If we want to strictly enforce this at runtime,
-    // we would need a wrapper or a DBOS middleware.
-    // For now, the integration test against DB is sufficient.
   });
 });

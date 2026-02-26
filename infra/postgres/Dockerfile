@@ -5,7 +5,6 @@ RUN apt-get update \
     build-essential \
     ca-certificates \
     git \
-    postgresql-server-dev-18 \
   && rm -rf /var/lib/apt/lists/*
 
 RUN git clone --depth 1 --branch v0.8.1 https://github.com/pgvector/pgvector.git /tmp/pgvector \

@@ -42,11 +42,15 @@ export interface ArtifactV2Row {
 }
 
 export const createArtifact = async (artifact: Omit<ArtifactV2Row, "id">): Promise<number> => {
-  await requireProvenance(artifact.wf_uuid, artifact.function_id);
+  await requireProvenance(artifact.wf_uuid, artifact.function_id, {
+    allowPendingStep: true,
+    pendingFunctionId: artifact.function_id,
+  });
 
   const result = await getAppPool().query<{ id: string | number }>(
     `insert into artifact (receipt_id, type, title, root_sha256, scope, owner_id, wf_uuid, function_id)
      values ($1, $2, $3, $4, $5, $6, $7, $8)
+     on conflict (wf_uuid, function_id) do nothing
      returning id`,
     [
       artifact.receipt_id,
@@ -61,8 +65,35 @@ export const createArtifact = async (artifact: Omit<ArtifactV2Row, "id">): Promi
   );
 
   const row = result.rows[0];
-  if (!row) throw new Error("Failed to create artifact");
-  return toInt(row.id);
+  if (row) return toInt(row.id);
+
+  const existing = await getAppPool().query<{
+    id: string | number;
+    receipt_id: string;
+    type: string;
+    title: string;
+    root_sha256: string;
+    scope: "priv" | "team" | "org";
+    owner_id: string;
+  }>(
+    `select id, receipt_id, type, title, root_sha256, scope, owner_id
+       from artifact
+      where wf_uuid = $1 and function_id = $2`,
+    [artifact.wf_uuid, artifact.function_id],
+  );
+  const existingRow = existing.rows[0];
+  if (!existingRow) throw new Error("Failed to create artifact");
+  if (
+    existingRow.receipt_id !== artifact.receipt_id ||
+    existingRow.type !== artifact.type ||
+    existingRow.title !== artifact.title ||
+    existingRow.root_sha256 !== artifact.root_sha256 ||
+    existingRow.scope !== artifact.scope ||
+    existingRow.owner_id !== artifact.owner_id
+  ) {
+    throw new Error("artifact conflict on existing wf_uuid/function_id");
+  }
+  return toInt(existingRow.id);
 };
 
 export const getArtifactById = async (

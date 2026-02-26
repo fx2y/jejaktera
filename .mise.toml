@@ -97,12 +97,10 @@ run = "pnpm -w test:unit"
 run = "pnpm -w api:contract"
 
 [tasks.verify]
-depends = ["fmt", "lint", "type", { task = "test:unit" }, { task = "api:contract" }]
-run = "echo ring0 complete"
+run = "mise run fmt && mise run lint && mise run type && mise run test:unit && mise run api:contract && echo ring0 complete"
 
 [tasks."test:int"]
-depends = ["infra:up", "db:reset", "db:migrate"]
-run = "fnox exec -- pnpm -w test:int"
+run = "mise run infra:up && mise run db:init && mise run db:reset && mise run db:migrate && fnox exec -- pnpm -w test:int"
 
 [tasks."receipts:golden"]
 run = "pnpm -w receipts:golden"
@@ -112,14 +110,16 @@ depends = ["verify"]
 run = "mise run test:int && mise run dbos:tables:check && mise run receipts:golden && echo ring1 complete"
 
 [tasks."test:chaos"]
-depends = ["infra:up", "db:reset", "db:migrate"]
-run = "fnox exec -- pnpm -w test:chaos"
+run = "mise run infra:up && mise run db:init && mise run db:reset && mise run db:migrate && fnox exec -- pnpm -w test:chaos"
 
 [tasks."perf:budgets"]
 run = "pnpm -w perf:budgets"
 
 [tasks."fixtures:refresh"]
 run = "bash scripts/fixtures-refresh.sh"
+
+[tasks."evidence:bundle"]
+run = "bash scripts/evidence-bundle.sh"
 
 [tasks.nightly]
 run = "mise run test:chaos && mise run perf:budgets && mise run fixtures:refresh && echo ring2 complete"
@@ -129,4 +129,4 @@ run = "mise watch test:unit"
 
 [tasks.x]
 raw = true
-run = "fnox exec -- {{arg(name='cmd')}}"
+run = "fnox exec -- bash -lc {{arg(name='cmd')}}"

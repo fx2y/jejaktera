@@ -2,7 +2,7 @@
 set -euo pipefail
 
 mkdir -p .tmp
-hyperfine --warmup 1 --runs 3 --export-json .tmp/hyperfine-unit.json 'pnpm -w test:unit' >/dev/null
+hyperfine --warmup 1 --runs 3 --export-json .tmp/hyperfine-unit.json 'mise run test:unit' >/dev/null
 mean=$(jq '.results[0].mean' .tmp/hyperfine-unit.json)
 limit=30
 
@@ -13,7 +13,7 @@ else
   exit 1
 fi
 
-hyperfine --warmup 0 --runs 1 --export-json .tmp/hyperfine-int.json 'pnpm -w test:int' >/dev/null
+hyperfine --warmup 0 --runs 1 --export-json .tmp/hyperfine-int.json 'mise run test:int' >/dev/null
 mean_int=$(jq '.results[0].mean' .tmp/hyperfine-int.json)
 limit_int=180
 

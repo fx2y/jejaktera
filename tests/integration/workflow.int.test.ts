@@ -171,6 +171,7 @@ describe("integration ring", () => {
     );
     expect(userSteps.map((row) => row.function_name)).toEqual([
       "put_blob",
+      "write_derivation",
       "create_artifact",
       "write_receipt_bundle",
       "record_side_effect_phase_1",
@@ -216,7 +217,7 @@ describe("integration ring", () => {
         queue_name: "test-queue",
         enqueue_options: {
           priority: 1,
-          deduplicationID: `dedupe-${receiptId}`,
+          deduplication_id: `dedupe-${receiptId}`,
         },
       }),
     });
@@ -247,7 +248,7 @@ describe("integration ring", () => {
         delay_ms: 100,
         queue_name: "test-partition-queue",
         enqueue_options: {
-          queuePartitionKey: "p1",
+          partition_key: "p1",
         },
       }),
     });
@@ -267,6 +268,13 @@ describe("integration ring", () => {
     expect(blob.rows[0].wf_uuid).toBe(workflowId);
     expect(blob.rows[0].function_id).toBeDefined();
 
+    const derivation = await appPool.query<{ wf_uuid: string; function_id: number }>(
+      "select wf_uuid, function_id from derivation where wf_uuid = $1",
+      [workflowId],
+    );
+    expect(derivation.rows[0].wf_uuid).toBe(workflowId);
+    expect(derivation.rows[0].function_id).toBeDefined();
+
     // 3. Verify that every artifact/blob row has a corresponding entry in dbos.operation_outputs
     const provenanceCheck = await appPool.query<{
       table_name: string;
@@ -276,6 +284,8 @@ describe("integration ring", () => {
       `select 'artifact' as table_name, wf_uuid, function_id from artifact where wf_uuid = $1
        union all
        select 'blob_ref' as table_name, wf_uuid, function_id from blob_ref where wf_uuid = $1
+       union all
+       select 'derivation' as table_name, wf_uuid, function_id from derivation where wf_uuid = $1
        union all
        select 'receipt_bundle' as table_name, wf_uuid, function_id from receipt_bundle where wf_uuid = $1`,
       [workflowId],
@@ -305,6 +315,26 @@ describe("integration ring", () => {
     });
     expect(unknownType.status).toBe(404);
 
+    const camelCaseDedupe = await fetch(`${apiBaseUrl}/wf/ingest`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        receipt_id: "bad-dedupe",
+        enqueue_options: { deduplicationID: "x" },
+      }),
+    });
+    expect(camelCaseDedupe.status).toBe(400);
+
+    const camelCasePartition = await fetch(`${apiBaseUrl}/wf/ingest`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        receipt_id: "bad-partition",
+        enqueue_options: { queuePartitionKey: "p1" },
+      }),
+    });
+    expect(camelCasePartition.status).toBe(400);
+
     const invalidArtifactId = await fetch(`${apiBaseUrl}/artifact/not-a-number`);
     expect(invalidArtifactId.status).toBe(400);
 
@@ -312,6 +342,12 @@ describe("integration ring", () => {
     expect(missingArtifact.status).toBe(404);
 
     const missingWorkflowId = `missing-${Date.now()}`;
+    const missingSteps = await fetch(`${apiBaseUrl}/wf/${missingWorkflowId}/steps`);
+    expect(missingSteps.status).toBe(404);
+
+    const missingTimeline = await fetch(`${apiBaseUrl}/wf/${missingWorkflowId}/timeline`);
+    expect(missingTimeline.status).toBe(404);
+
     const missingReceipts = await fetch(`${apiBaseUrl}/wf/${missingWorkflowId}/receipts`);
     expect(missingReceipts.status).toBe(404);
   });

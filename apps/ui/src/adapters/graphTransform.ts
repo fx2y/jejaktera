@@ -1,5 +1,5 @@
 import type { Node, Edge } from "reactflow";
-import type { TimelineRes } from "@jejaktera/shared";
+import type { TimelineNode, TimelineRes } from "@jejaktera/shared";
 
 export interface FlowNodeData {
   label: string;
@@ -9,7 +9,7 @@ export interface FlowNodeData {
   started_at_epoch_ms?: number | null | undefined;
   completed_at_epoch_ms?: number | null | undefined;
   child_workflow_id?: string | null;
-  attachments?: any[] | undefined;
+  attachments?: TimelineNode["attachments"];
 }
 
 export const transformTimelineToFlow = (
@@ -38,7 +38,7 @@ export const transformTimelineToFlow = (
   });
 
   const edges: Edge[] = (payload.edges || []).map((e) => ({
-    id: `${e.source}-${e.target}`,
+    id: e.id,
     source: e.source,
     target: e.target,
     animated: true,

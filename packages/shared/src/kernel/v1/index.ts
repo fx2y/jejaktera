@@ -14,9 +14,9 @@ export const StartWfReqSchema = z
     queue_name: z.string().min(1).optional(),
     enqueue_options: z
       .object({
-        deduplicationID: z.string().optional(),
+        deduplication_id: z.string().optional(),
         priority: z.number().int().optional(),
-        queuePartitionKey: z.string().optional(),
+        partition_key: z.string().optional(),
       })
       .strict()
       .optional(),

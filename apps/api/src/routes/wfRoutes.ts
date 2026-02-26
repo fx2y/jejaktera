@@ -17,6 +17,7 @@ import { buildTimelineGraph } from "../services/timelineAssembler.js";
 import { kernelWorkflows } from "../services/workflowRegistry.js";
 import { HttpError } from "./httpError.js";
 import { parseOrThrow } from "./parse.js";
+import { toDbosStartWorkflowOptions } from "./workflowStartOptions.js";
 import { parseWorkflowId, requireWorkflowStatus } from "./workflowRouteShared.js";
 
 export const wfRouter: Router = Router();
@@ -34,16 +35,7 @@ wfRouter.post("/wf/:type", async (req, res, next) => {
       throw new HttpError(404, `workflow type not found: ${type}`);
     }
 
-    const params: any = {};
-    if (body.workflow_id) params.workflowID = body.workflow_id;
-    if (body.queue_name) params.queueName = body.queue_name;
-    if (body.enqueue_options) {
-      params.enqueueOptions = {
-        deduplicationID: body.enqueue_options.deduplicationID,
-        priority: body.enqueue_options.priority,
-        queuePartitionKey: body.enqueue_options.queuePartitionKey,
-      };
-    }
+    const params = toDbosStartWorkflowOptions(body);
 
     const handle = await DBOS.startWorkflow(workflow, params)(
       body.receipt_id,

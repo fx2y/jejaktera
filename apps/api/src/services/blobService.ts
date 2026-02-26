@@ -39,7 +39,10 @@ export const putBlob = async (
   }
 
   // App-layer provenance guard: before metadata insert, ensure row exists in dbos.operation_outputs
-  await requireProvenance(wfUuid, functionId);
+  await requireProvenance(wfUuid, functionId, {
+    allowPendingStep: true,
+    pendingFunctionId: functionId,
+  });
 
   // Idempotent DB insert
   await getAppPool().query(

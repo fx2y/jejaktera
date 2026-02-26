@@ -1,15 +1,18 @@
-import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
-import { Pool } from "pg";
-import { describe, expect, it } from "vitest";
+import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createHash } from "node:crypto";
+import { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { seedCompletedWorkflow, startKernelApp, stopKernelApp } from "./helpers/workflowHarness.js";
 
+const apiBaseUrl = process.env.API_BASE_URL ?? "http://127.0.0.1:18081";
 const databaseUrl =
   process.env.DATABASE_URL ?? "postgresql://postgres:postgres@localhost:55432/jejaktera";
+const sysDbUrl =
+  process.env.DBOS_SYSTEM_DATABASE_URL ?? "postgresql://postgres:postgres@localhost:55432/dbos_sys";
 const appPool = new Pool({ connectionString: databaseUrl });
+const sysPool = new Pool({ connectionString: sysDbUrl });
 
 const endpoint = process.env.SEAWEED_S3_ENDPOINT ?? "http://127.0.0.1:18333";
-const bucket = process.env.SEAWEED_BUCKET ?? "jejaktera-dev";
-
 const s3 = new S3Client({
   endpoint,
   region: "us-east-1",
@@ -20,65 +23,95 @@ const s3 = new S3Client({
   },
 });
 
+let seededWorkflowId = "";
+
 describe("DB proof suite", () => {
-  it("proves sha256 bytes match between blob_ref and Seaweed S3 object", async () => {
-    // Get a blob_ref from a previous workflow run
-    const blobResult = await appPool.query<{ sha256: string; object_key: string; bucket: string }>(
-      "SELECT sha256, object_key, bucket FROM blob_ref ORDER BY created_at DESC LIMIT 1",
-    );
-
-    if (blobResult.rows.length === 0) {
-      console.warn("No blob_ref found to prove. Run ingest workflow first.");
-      return;
-    }
-
-    const blob = blobResult.rows[0];
-
-    // Ensure bucket exists (Seaweed S3 sometimes needs this if it was reset)
-    try {
-      const { CreateBucketCommand } = await import("@aws-sdk/client-s3");
-      await s3.send(new CreateBucketCommand({ Bucket: blob.bucket }));
-    } catch (e) {}
-
-    // Fetch from S3
-    try {
-      const s3Response = await s3.send(
-        new GetObjectCommand({
-          Bucket: blob.bucket,
-          Key: blob.object_key,
-        }),
-      );
-
-      const bodyBytes = await s3Response.Body?.transformToByteArray();
-      if (!bodyBytes) throw new Error("S3 body is empty");
-
-      const computedSha = createHash("sha256").update(bodyBytes).digest("hex");
-      expect(computedSha).toBe(blob.sha256);
-    } catch (e: any) {
-      if (e.name === "NoSuchKey") {
-        console.warn(
-          `S3 object ${blob.object_key} missing but referenced in DB. This can happen after db:reset if S3 was not cleared. Skipping proof.`,
-        );
-        return;
-      }
-      throw e;
-    }
+  beforeAll(async () => {
+    await startKernelApp(apiBaseUrl);
+    seededWorkflowId = await seedCompletedWorkflow(apiBaseUrl, {
+      receipt_id: `db-proof-${Date.now()}`,
+      delay_ms: 100,
+      workflow_id: `wf-db-proof-${Date.now()}`,
+    });
   });
 
-  it("proves derivation DAG constraints", async () => {
-    // Insert a mock derivation to check constraints if none exist
-    const mockWf = `proof-wf-${Date.now()}`;
-    await appPool.query(
-      "INSERT INTO derivation (transform, params_sha, in_sha256, out_sha256, wf_uuid, function_id) VALUES ($1, $2, $3, $4, $5, $6)",
-      ["ocr", "params-sha", ["in-sha"], ["out-sha"], mockWf, 1],
+  afterAll(async () => {
+    await stopKernelApp(apiBaseUrl);
+    await appPool.end();
+    await sysPool.end();
+  });
+
+  it("proves sha256 bytes match between blob_ref and Seaweed S3 object", async () => {
+    const blobResult = await appPool.query<{
+      sha256: string;
+      object_key: string;
+      bucket: string;
+      bytes: string | number;
+    }>(
+      `select sha256, object_key, bucket, bytes
+         from blob_ref
+        where wf_uuid = $1
+        order by created_at desc
+        limit 1`,
+      [seededWorkflowId],
     );
 
-    const derivation = await appPool.query<{ in_sha256: string[]; out_sha256: string[] }>(
-      "SELECT in_sha256, out_sha256 FROM derivation WHERE wf_uuid = $1",
-      [mockWf],
+    expect(blobResult.rowCount, "expected blob_ref row for seeded workflow").toBe(1);
+    const blob = blobResult.rows[0];
+    if (!blob) throw new Error("missing seeded blob");
+
+    const s3Response = await s3.send(
+      new GetObjectCommand({
+        Bucket: blob.bucket,
+        Key: blob.object_key,
+      }),
+    );
+    const bodyBytes = await s3Response.Body?.transformToByteArray();
+    if (!bodyBytes) throw new Error("S3 body is empty");
+
+    const computedSha = createHash("sha256").update(bodyBytes).digest("hex");
+    expect(computedSha).toBe(blob.sha256);
+    const blobBytes = typeof blob.bytes === "string" ? Number.parseInt(blob.bytes, 10) : blob.bytes;
+    expect(bodyBytes.length).toBe(blobBytes);
+  });
+
+  it("proves derivation rows are real workflow evidence with DBOS provenance", async () => {
+    const derivations = await appPool.query<{
+      id: number;
+      function_id: number;
+      in_sha256: string[];
+      out_sha256: string[];
+    }>(
+      `select id, function_id, in_sha256, out_sha256
+         from derivation
+        where wf_uuid = $1
+        order by function_id asc`,
+      [seededWorkflowId],
     );
 
-    expect(derivation.rows[0].in_sha256).toContain("in-sha");
-    expect(derivation.rows[0].out_sha256).toContain("out-sha");
+    expect(derivations.rowCount, "expected derivation row(s) from workflow").toBeGreaterThan(0);
+
+    const blobs = await appPool.query<{ sha256: string }>(
+      "select sha256 from blob_ref where wf_uuid = $1 order by created_at asc",
+      [seededWorkflowId],
+    );
+    const knownBlobHashes = new Set(blobs.rows.map((row) => row.sha256));
+
+    for (const row of derivations.rows) {
+      expect(row.in_sha256.length).toBeGreaterThan(0);
+      expect(row.out_sha256.length).toBeGreaterThan(0);
+      for (const sha of row.in_sha256) {
+        expect(knownBlobHashes.has(sha), `unknown derivation input sha=${sha}`).toBe(true);
+      }
+      for (const sha of row.out_sha256) {
+        expect(knownBlobHashes.has(sha), `unknown derivation output sha=${sha}`).toBe(true);
+      }
+
+      const provenance = await sysPool.query(
+        "select 1 from dbos.operation_outputs where workflow_uuid = $1 and function_id = $2",
+        [seededWorkflowId, row.function_id],
+      );
+      expect(provenance.rowCount, `missing provenance for derivation ${row.id}`).toBe(1);
+    }
   });
 });
