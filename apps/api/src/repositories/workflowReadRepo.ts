@@ -50,3 +50,44 @@ export const listWorkflowSteps = async (workflowId: string): Promise<WorkflowSte
     child_workflow_id: row.child_workflow_id,
   }));
 };
+
+export interface WorkflowStatusRow {
+  workflow_id: string;
+  status: string;
+  authenticated_user: string | null;
+  assumed_role: string | null;
+  workflow_class_name: string | null;
+  workflow_config_name: string | null;
+  created_at: number | null;
+}
+
+export const getWorkflowStatus = async (workflowId: string): Promise<WorkflowStatusRow | null> => {
+  const result = await getSystemPool().query<{
+    workflow_uuid: string;
+    status: string;
+    authenticated_user: string | null;
+    assumed_role: string | null;
+    class_name: string | null;
+    config_name: string | null;
+    created_at: string | number | null;
+  }>(
+    `select workflow_uuid,status,authenticated_user,assumed_role,class_name,config_name,created_at
+       from dbos.workflow_status
+      where workflow_uuid = $1`,
+    [workflowId],
+  );
+
+  if (result.rowCount === 0) return null;
+  const row = result.rows[0];
+  if (!row) return null;
+
+  return {
+    workflow_id: row.workflow_uuid,
+    status: row.status,
+    authenticated_user: row.authenticated_user,
+    assumed_role: row.assumed_role,
+    workflow_class_name: row.class_name,
+    workflow_config_name: row.config_name,
+    created_at: toNullableInt(row.created_at),
+  };
+};

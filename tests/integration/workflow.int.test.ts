@@ -84,11 +84,13 @@ describe("integration ring", () => {
     );
     expect(sideEffects.rows[0]?.c).toBe(2);
 
-    const artifact = await appPool.query<{ id: number }>(
+    const artifact = await appPool.query<{ id: string | number }>(
       "select id from artifact where receipt_id = $1",
       [receiptId],
     );
-    const artifactId = artifact.rows[0]?.id;
+    const rawArtifactId = artifact.rows[0]?.id;
+    const artifactId =
+      typeof rawArtifactId === "string" ? Number.parseInt(rawArtifactId, 10) : rawArtifactId;
     expect(artifactId).toBeDefined();
     if (artifactId === undefined) {
       throw new Error("artifact id missing");
@@ -134,19 +136,33 @@ describe("integration ring", () => {
       },
     });
 
-    await s3.send(new CreateBucketCommand({ Bucket: bucket })).catch(() => undefined);
+    let lastError: any;
+    for (let i = 0; i < 30; i += 1) {
+      try {
+        await s3.send(new CreateBucketCommand({ Bucket: bucket })).catch((e) => {
+          if (e.name !== "BucketAlreadyOwnedByYou" && e.name !== "BucketAlreadyExists") {
+            console.error("CreateBucket error:", e);
+          }
+        });
+        const key = `integration/${Date.now()}.txt`;
+        await s3.send(
+          new PutObjectCommand({
+            Bucket: bucket,
+            Key: key,
+            Body: "seaweed-ok",
+          }),
+        );
 
-    const key = `integration/${Date.now()}.txt`;
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: key,
-        Body: "seaweed-ok",
-      }),
-    );
-
-    const output = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
-    const body = await output.Body?.transformToString();
-    expect(body).toBe("seaweed-ok");
+        const output = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+        const body = await output.Body?.transformToString();
+        expect(body).toBe("seaweed-ok");
+        return;
+      } catch (err) {
+        lastError = err;
+        console.error(`S3 attempt ${i} failed:`, err);
+        await sleep(1000);
+      }
+    }
+    throw lastError;
   });
 });

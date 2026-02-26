@@ -22,7 +22,10 @@ export const upsertArtifact = async (receiptId: string): Promise<ArtifactRow> =>
   if (!row) {
     throw new Error("artifact upsert produced no row");
   }
-  return row;
+  return {
+    ...row,
+    id: typeof row.id === "string" ? Number.parseInt(row.id, 10) : row.id,
+  };
 };
 
 export const getArtifactById = async (id: number): Promise<ArtifactRow | null> => {
@@ -32,5 +35,10 @@ export const getArtifactById = async (id: number): Promise<ArtifactRow | null> =
       where id = $1`,
     [id],
   );
-  return result.rows[0] ?? null;
+  const row = result.rows[0];
+  if (!row) return null;
+  return {
+    ...row,
+    id: typeof row.id === "string" ? Number.parseInt(row.id, 10) : row.id,
+  };
 };

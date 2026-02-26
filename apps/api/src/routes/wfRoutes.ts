@@ -9,7 +9,7 @@ import {
   WorkflowIdParamsSchema,
 } from "@jejaktera/shared";
 import { Router } from "express";
-import { listWorkflowSteps } from "../repositories/workflowReadRepo.js";
+import { getWorkflowStatus, listWorkflowSteps } from "../repositories/workflowReadRepo.js";
 import { buildTimelineGraph } from "../services/timelineAssembler.js";
 import { kernelWorkflows } from "../services/workflowRegistry.js";
 import { HttpError } from "./httpError.js";
@@ -45,7 +45,7 @@ wfRouter.post("/wf/:type", async (req, res, next) => {
 wfRouter.get("/wf/:id/steps", async (req, res, next) => {
   try {
     const { id } = parseOrThrow(WorkflowIdParamsSchema, req.params, "workflow id is required");
-    const status = await DBOS.getWorkflowStatus(id);
+    const status = await getWorkflowStatus(id);
     if (!status) {
       throw new HttpError(404, "workflow not found");
     }
@@ -65,7 +65,7 @@ wfRouter.get("/wf/:id/steps", async (req, res, next) => {
 wfRouter.get("/wf/:id/timeline", async (req, res, next) => {
   try {
     const { id } = parseOrThrow(WorkflowIdParamsSchema, req.params, "workflow id is required");
-    const status = await DBOS.getWorkflowStatus(id);
+    const status = await getWorkflowStatus(id);
     if (!status) {
       throw new HttpError(404, "workflow not found");
     }

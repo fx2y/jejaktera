@@ -16,7 +16,7 @@ services:
       retries: 30
 
   weed:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:4.13
     command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.conf"]
     volumes:
       - ./infra/seaweed/s3.conf:/etc/seaweedfs/s3.conf:ro
