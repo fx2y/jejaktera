@@ -11,7 +11,7 @@ export interface ArtifactRow {
 export const upsertArtifact = async (receiptId: string): Promise<ArtifactRow> => {
   const receiptsBlobHash = createHash("sha256").update(receiptId).digest("hex");
   const result = await getAppPool().query<ArtifactRow>(
-    `insert into artifact (receipt_id, receipts_blob_hash)
+    `insert into artifact_legacy (receipt_id, receipts_blob_hash)
      values ($1, $2)
      on conflict (receipt_id)
        do update set receipts_blob_hash = excluded.receipts_blob_hash
@@ -29,17 +29,69 @@ export const upsertArtifact = async (receiptId: string): Promise<ArtifactRow> =>
   };
 };
 
+export interface ArtifactV2Row {
+  id: number;
+  receipt_id: string;
+  type: string;
+  title: string;
+  root_sha256: string;
+  scope: "priv" | "team" | "org";
+  owner_id: string;
+  wf_uuid: string;
+  function_id: number;
+}
+
+export const createArtifact = async (artifact: Omit<ArtifactV2Row, "id">): Promise<number> => {
+  const result = await getAppPool().query<{ id: string | number }>(
+    `insert into artifact (receipt_id, type, title, root_sha256, scope, owner_id, wf_uuid, function_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)
+     returning id`,
+    [
+      artifact.receipt_id,
+      artifact.type,
+      artifact.title,
+      artifact.root_sha256,
+      artifact.scope,
+      artifact.owner_id,
+      artifact.wf_uuid,
+      artifact.function_id,
+    ],
+  );
+
+  const row = result.rows[0];
+  if (!row) throw new Error("Failed to create artifact");
+  return toInt(row.id);
+};
+
 export const getArtifactById = async (id: number): Promise<ArtifactRow | null> => {
-  const result = await getAppPool().query<ArtifactRow>(
-    `select id, receipt_id, receipts_blob_hash
+  const result = await getAppPool().query<{
+    id: number | string;
+    receipt_id: string;
+    root_sha256: string;
+  }>(
+    `select id, receipt_id, root_sha256
        from artifact
       where id = $1`,
     [id],
   );
   const row = result.rows[0];
-  if (!row) return null;
+  if (row) {
+    return {
+      id: toInt(row.id),
+      receipt_id: row.receipt_id,
+      receipts_blob_hash: row.root_sha256,
+    };
+  }
+
+  const legacyResult = await getAppPool().query<ArtifactRow>(
+    `select id, receipt_id, receipts_blob_hash
+       from artifact_legacy
+      where id = $1`,
+    [id],
+  );
+  if (!legacyResult.rowCount || !legacyResult.rows[0]) return null;
   return {
-    ...row,
-    id: toInt(row.id),
+    ...legacyResult.rows[0],
+    id: toInt(legacyResult.rows[0].id),
   };
 };

@@ -1,10 +1,48 @@
 import { DBOS } from "@dbos-inc/dbos-sdk";
 import { env } from "../config/env.js";
-import { upsertArtifact } from "../repositories/artifactRepo.js";
+import { createArtifact } from "../repositories/artifactRepo.js";
+import { writeReceiptBundle } from "../repositories/receiptBundleRepo.js";
 import { insertSideEffectOnce } from "../repositories/sideEffectRepo.js";
+import { type BlobRef, putBlob } from "../services/blobService.js";
 import { NoRetryHttpClient } from "../services/noRetryHttpClient.js";
 
 const noRetryClient = new NoRetryHttpClient();
+
+const stepPutBlob = DBOS.registerStep(
+  async (buf: Buffer, mime: string): Promise<BlobRef> => {
+    return putBlob(buf, mime, DBOS.workflowID, DBOS.stepID);
+  },
+  { name: "put_blob" },
+);
+
+const stepCreateArtifact = DBOS.registerStep(
+  async (artifact: {
+    receipt_id: string;
+    type: string;
+    title: string;
+    root_sha256: string;
+    scope: "priv" | "team" | "org";
+    owner_id: string;
+  }): Promise<number> => {
+    return createArtifact({
+      ...artifact,
+      wf_uuid: DBOS.workflowID as string,
+      function_id: DBOS.stepID as number,
+    });
+  },
+  { name: "create_artifact" },
+);
+
+const stepWriteReceiptBundle = DBOS.registerStep(
+  async (bundle: { kind: string; blob_sha256: string }): Promise<number> => {
+    return writeReceiptBundle({
+      ...bundle,
+      wf_uuid: DBOS.workflowID as string,
+      function_id: DBOS.stepID as number,
+    });
+  },
+  { name: "write_receipt_bundle" },
+);
 
 const createRecordSideEffectStep = (functionName: string, stepName: string) =>
   DBOS.registerStep(
@@ -37,17 +75,10 @@ const stepProbeNoRetryHttp = DBOS.registerStep(
   { name: "probe_no_retry_http" },
 );
 
-const stepUpsertArtifact = DBOS.registerStep(
-  async (receiptId: string): Promise<number> => {
-    const artifact = await upsertArtifact(receiptId);
-    return artifact.id;
-  },
-  { name: "upsert_artifact" },
-);
-
 export interface IngestResult {
   workflowId: string;
   artifactId: number;
+  blob: BlobRef;
   probe: {
     ok: boolean;
     attempts: number;
@@ -63,7 +94,26 @@ const ingestReceiptWorkflowFn = async (
     throw new Error("workflow id unavailable");
   }
 
-  const artifactId = await stepUpsertArtifact(receiptId);
+  // 1. Put raw receipt as blob
+  const buf = Buffer.from(receiptId);
+  const blob = await stepPutBlob(buf, "text/plain");
+
+  // 2. Create artifact pointing to it
+  const artifactId = await stepCreateArtifact({
+    receipt_id: receiptId,
+    type: "receipt",
+    title: `Receipt ${receiptId}`,
+    root_sha256: blob.sha256,
+    scope: "priv",
+    owner_id: "system",
+  });
+
+  // 3. Write dummy receipt bundle for timeline test
+  await stepWriteReceiptBundle({
+    kind: "citations",
+    blob_sha256: blob.sha256,
+  });
+
   await stepRecordSideEffectPhase1(receiptId);
   await DBOS.sleep(delayMs);
   await stepRecordSideEffectPhase2(receiptId);
@@ -72,6 +122,7 @@ const ingestReceiptWorkflowFn = async (
   return {
     workflowId,
     artifactId,
+    blob,
     probe,
   };
 };

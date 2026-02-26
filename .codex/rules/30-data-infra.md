@@ -17,3 +17,4 @@ paths:
 8. Fast reset strategy: drop/recreate `public` + `dbos` schemas; prefer schema reset over container churn.
 9. Side-effect ledger semantics are invariant: uniqueness on `(workflow_id, step_name)` + dedupe insert path.
 10. DB driver edge cases are normalized at repo boundary (e.g., BIGINT string -> typed value).
+11. Artifact dual-table migration invariant: legacy `artifact` must be renamed before any `artifact_legacy` create path; reruns must avoid table-name collisions.

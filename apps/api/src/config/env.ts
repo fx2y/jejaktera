@@ -21,4 +21,10 @@ export const env = {
   apiBaseUrl: process.env.API_BASE_URL ?? "http://127.0.0.1:18081",
   databaseUrl: must("DATABASE_URL"),
   systemDatabaseUrl: must("DBOS_SYSTEM_DATABASE_URL"),
+  s3: {
+    endpoint: must("SEAWEED_S3_ENDPOINT"),
+    accessKeyId: must("SEAWEED_S3_ACCESS_KEY"),
+    secretAccessKey: must("SEAWEED_S3_SECRET_KEY"),
+    bucket: must("SEAWEED_BUCKET"),
+  },
 };

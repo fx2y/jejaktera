@@ -8,3 +8,4 @@
 7. Chaos false pass/surprise fail -> clear process tree/listeners first -> rerun `mise run test:chaos` -> require DB proofs.
 8. Duplicate side effects/reexec suspicion -> query `operation_outputs` duplicates + side-effect ledger counts -> enforce dedupe PK + stable retry key (`workflow_id`) -> re-run integration+chaos.
 9. Artifact pane empty on success -> probe `/wf/:id/steps` for artifact id + `/artifact/:id` path -> fix extractor/typing -> verify UI pane + integration.
+10. Artifact fetch returns wrong row/receipt after migration -> probe same `id` across `artifact` and `artifact_legacy` + confirm v2-first lookup -> fix read precedence and persist `receipt_id` on v2 writes -> verify with unit precedence test + `/artifact/:id` integration assertion.
