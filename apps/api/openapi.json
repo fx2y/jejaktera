@@ -5,47 +5,47 @@
     "version": "0.1.0"
   },
   "paths": {
-    "/healthz": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "health status"
-          }
-        }
-      }
-    },
-    "/api/workflows/ingest": {
+    "/wf/{type}": {
       "post": {
         "responses": {
           "200": {
-            "description": "started workflow"
+            "description": "start workflow"
           }
         }
       }
     },
-    "/api/workflows/{workflowId}": {
+    "/wf/{id}/timeline": {
       "get": {
         "responses": {
           "200": {
-            "description": "workflow status"
+            "description": "workflow timeline graph"
           }
         }
       }
     },
-    "/api/timeline": {
+    "/wf/{id}/steps": {
       "get": {
         "responses": {
           "200": {
-            "description": "dbos workflow timeline"
+            "description": "ordered workflow step outputs"
           }
         }
       }
     },
-    "/api/search": {
+    "/artifact/{id}": {
       "get": {
         "responses": {
           "200": {
-            "description": "hybrid search results"
+            "description": "artifact details"
+          }
+        }
+      }
+    },
+    "/wf/{id}/receipts": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "workflow receipts shape"
           }
         }
       }

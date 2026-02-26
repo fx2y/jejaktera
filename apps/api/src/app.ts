@@ -4,6 +4,7 @@ import express from "express";
 import type { Server } from "node:http";
 import { env } from "./config/env.js";
 import { closePools } from "./db/pools.js";
+import { HttpError } from "./routes/httpError.js";
 import { apiRouter } from "./routes/api.js";
 import "./workflows/ingestWorkflow.js";
 
@@ -37,10 +38,14 @@ const createExpressApp = () => {
     res.json({ ok: true, attempts: 1 });
   });
 
-  app.use("/api", apiRouter);
+  app.use(apiRouter);
 
   app.use(
     (error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+      if (error instanceof HttpError) {
+        res.status(error.status).json({ error: error.message });
+        return;
+      }
       const message = error instanceof Error ? error.message : "unknown error";
       res.status(500).json({ error: message });
     },

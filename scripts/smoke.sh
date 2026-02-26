@@ -51,18 +51,18 @@ done
 curl -fsS "${api_base_url}/healthz" >/dev/null
 curl -fsS "http://127.0.0.1:${ui_port}" >/dev/null
 
-wf_id=$(curl -fsS -X POST "${api_base_url}/api/workflows/ingest" \
+wf_id=$(curl -fsS -X POST "${api_base_url}/wf/ingest" \
   -H 'content-type: application/json' \
-  -d '{"receiptId":"smoke-receipt","delayMs":250}' | jq -r '.workflowId')
+  -d '{"receipt_id":"smoke-receipt","delay_ms":250}' | jq -r '.workflow_id')
 
 for _ in $(seq 1 60); do
-  status=$(curl -fsS "${api_base_url}/api/workflows/${wf_id}" | jq -r '.status')
+  status=$(curl -fsS "${api_base_url}/wf/${wf_id}/timeline" | jq -r '.status')
   if [ "$status" = "SUCCESS" ]; then
     break
   fi
   sleep 1
 done
 
-curl -fsS "${api_base_url}/api/timeline?limit=5" | jq -e '.items | length >= 1' >/dev/null
+curl -fsS "${api_base_url}/wf/${wf_id}/timeline" | jq -e '.nodes | length >= 1' >/dev/null
 
 echo "smoke passed"

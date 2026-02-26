@@ -62,7 +62,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 async function pollWorkflowSuccess(id: string): Promise<void> {
   for (let i = 0; i < 120; i += 1) {
-    const status = await fetchJson<{ status: string }>(`${apiBaseUrl}/api/workflows/${id}`);
+    const status = await fetchJson<{ status: string }>(`${apiBaseUrl}/wf/${id}/timeline`);
     if (status.status === "SUCCESS") return;
     await sleep(1000);
   }
@@ -78,10 +78,14 @@ const main = async (): Promise<void> => {
     await waitForHealth();
     console.log("chaos:api healthy");
 
-    await fetchJson<{ workflowId: string }>(`${apiBaseUrl}/api/workflows/ingest`, {
+    await fetchJson<{ workflow_id: string }>(`${apiBaseUrl}/wf/ingest`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ receiptId: "chaos-receipt", delayMs: 6000, workflowId }),
+      body: JSON.stringify({
+        receipt_id: "chaos-receipt",
+        delay_ms: 6000,
+        workflow_id: workflowId,
+      }),
     });
 
     await sleep(1500);

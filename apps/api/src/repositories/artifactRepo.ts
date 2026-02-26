@@ -24,3 +24,13 @@ export const upsertArtifact = async (receiptId: string): Promise<ArtifactRow> =>
   }
   return row;
 };
+
+export const getArtifactById = async (id: number): Promise<ArtifactRow | null> => {
+  const result = await getAppPool().query<ArtifactRow>(
+    `select id, receipt_id, receipts_blob_hash
+       from artifact
+      where id = $1`,
+    [id],
+  );
+  return result.rows[0] ?? null;
+};

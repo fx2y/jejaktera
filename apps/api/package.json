@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@jejaktera/shared": "workspace:*",
     "@dbos-inc/dbos-sdk": "4.9.11",
     "cors": "2.8.5",
     "express": "5.1.0",

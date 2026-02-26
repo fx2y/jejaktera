@@ -66,7 +66,7 @@
     <main>
       <div class="card">
         <h1>Workflow Timeline</h1>
-        <p>Live timeline sourced from <code>dbos.workflow_status</code>.</p>
+        <p>Live timeline sourced from <code>dbos.operation_outputs</code>.</p>
         <div class="actions">
           <button id="refresh">Refresh</button>
           <button id="run" class="secondary">Run Workflow</button>
@@ -75,8 +75,8 @@
           <thead>
             <tr>
               <th>Workflow</th>
+              <th>Step</th>
               <th>Status</th>
-              <th>Created</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
@@ -87,18 +87,24 @@
     <script>
       const apiBaseUrl = window.__APP_CONFIG__?.apiBaseUrl || 'http://127.0.0.1:18081';
       const rows = document.getElementById('rows');
+      let activeWorkflowId = null;
 
-      const mapRow = (item) => {
-        const workflowId = item.workflow_uuid || item.workflowid || item.workflow_id || 'n/a';
-        const status = item.status || 'unknown';
-        const createdAt = item.created_at || item.createdat || '';
-        return `<tr><td>${workflowId}</td><td class="status">${status}</td><td>${createdAt}</td></tr>`;
+      const mapRow = (node) => {
+        const nodeId = node.id || '';
+        const step = node.label || '';
+        const status = node.status || 'unknown';
+        return `<tr><td>${nodeId}</td><td>${step}</td><td class="status">${status}</td></tr>`;
       };
 
       const refresh = async () => {
-        const res = await fetch(`${apiBaseUrl}/api/timeline?limit=15`);
+        if (!activeWorkflowId) {
+          rows.innerHTML = '<tr><td colspan="3">Start a workflow to populate timeline rows.</td></tr>';
+          return;
+        }
+
+        const res = await fetch(`${apiBaseUrl}/wf/${activeWorkflowId}/timeline`);
         const data = await res.json();
-        rows.innerHTML = (data.items || []).map(mapRow).join('');
+        rows.innerHTML = (data.nodes || []).map(mapRow).join('');
       };
 
       document.getElementById('refresh').addEventListener('click', () => {
@@ -106,11 +112,13 @@
       });
 
       document.getElementById('run').addEventListener('click', async () => {
-        await fetch(`${apiBaseUrl}/api/workflows/ingest`, {
+        const res = await fetch(`${apiBaseUrl}/wf/ingest`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ receiptId: `ui-${Date.now()}`, delayMs: 300 })
+          body: JSON.stringify({ receipt_id: `ui-${Date.now()}`, delay_ms: 300 })
         });
+        const data = await res.json();
+        activeWorkflowId = data.workflow_id || null;
         await refresh();
       });
 

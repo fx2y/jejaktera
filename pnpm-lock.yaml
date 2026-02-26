@@ -14,6 +14,9 @@ importers:
       '@biomejs/biome':
         specifier: 1.9.4
         version: 1.9.4
+      '@jejaktera/shared':
+        specifier: workspace:*
+        version: link:packages/shared
       '@types/node':
         specifier: 24.7.2
         version: 24.7.2
@@ -38,6 +41,9 @@ importers:
       '@dbos-inc/dbos-sdk':
         specifier: 4.9.11
         version: 4.9.11
+      '@jejaktera/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       cors:
         specifier: 2.8.5
         version: 2.8.5
@@ -67,6 +73,12 @@ importers:
       '@types/express':
         specifier: 5.0.3
         version: 5.0.3
+
+  packages/shared:
+    dependencies:
+      zod:
+        specifier: 4.1.11
+        version: 4.1.11
 
 packages:
 
@@ -1645,6 +1657,9 @@ packages:
     resolution: {integrity: sha512-pIXzoImaqmfOrL7teGUBt/T7ZDnyeGBWyXQBvOVhLkWLN37GXv8NMLK406UY6dS51JfcQHsmcW5cJ441bHg6Lg==}
     engines: {node: '>= 14'}
     hasBin: true
+
+  zod@4.1.11:
+    resolution: {integrity: sha512-WPsqwxITS2tzx1bzhIKsEs19ABD5vmCVa4xBo2tq/SrV4RNZtfws1EnCWQXM6yh8bD08a1idvkB5MZSBiZsjwg==}
 
 snapshots:
 
@@ -3502,3 +3517,5 @@ snapshots:
   xtend@4.0.2: {}
 
   yaml@2.4.1: {}
+
+  zod@4.1.11: {}

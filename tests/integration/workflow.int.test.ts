@@ -56,19 +56,20 @@ describe("integration ring", () => {
     await sysPool.end();
   });
 
-  it("runs workflow, stores idempotent side effects, and exposes timeline", async () => {
-    const started = await fetchJson<{ workflowId: string }>(`${apiBaseUrl}/api/workflows/ingest`, {
+  it("runs workflow, stores idempotent side effects, and exposes kernel endpoints", async () => {
+    const receiptId = `int-${Date.now()}`;
+    const started = await fetchJson<{ workflow_id: string }>(`${apiBaseUrl}/wf/ingest`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ receiptId: `int-${Date.now()}`, delayMs: 250 }),
+      body: JSON.stringify({ receipt_id: receiptId, delay_ms: 250 }),
     });
 
     let done = false;
     for (let i = 0; i < 60; i += 1) {
-      const status = await fetchJson<{ status: string }>(
-        `${apiBaseUrl}/api/workflows/${started.workflowId}`,
+      const timeline = await fetchJson<{ status: string; nodes: unknown[]; edges: unknown[] }>(
+        `${apiBaseUrl}/wf/${started.workflow_id}/timeline`,
       );
-      if (status.status === "SUCCESS") {
+      if (timeline.status === "SUCCESS") {
         done = true;
         break;
       }
@@ -79,12 +80,41 @@ describe("integration ring", () => {
 
     const sideEffects = await appPool.query(
       "select count(*)::int as c from workflow_side_effects where workflow_id = $1",
-      [started.workflowId],
+      [started.workflow_id],
     );
     expect(sideEffects.rows[0]?.c).toBe(2);
 
-    const timeline = await fetchJson<{ items: unknown[] }>(`${apiBaseUrl}/api/timeline?limit=5`);
-    expect(timeline.items.length).toBeGreaterThan(0);
+    const artifact = await appPool.query<{ id: number }>(
+      "select id from artifact where receipt_id = $1",
+      [receiptId],
+    );
+    const artifactId = artifact.rows[0]?.id;
+    expect(artifactId).toBeDefined();
+    if (artifactId === undefined) {
+      throw new Error("artifact id missing");
+    }
+
+    const steps = await fetchJson<{ steps: unknown[] }>(
+      `${apiBaseUrl}/wf/${started.workflow_id}/steps`,
+    );
+    expect(steps.steps.length).toBeGreaterThan(0);
+
+    const timeline = await fetchJson<{ nodes: unknown[] }>(
+      `${apiBaseUrl}/wf/${started.workflow_id}/timeline`,
+    );
+    expect(timeline.nodes.length).toBeGreaterThan(0);
+
+    const receipts = await fetchJson<{ cites: unknown[]; excerpts: unknown[]; checks: unknown[] }>(
+      `${apiBaseUrl}/wf/${started.workflow_id}/receipts`,
+    );
+    expect(receipts.cites).toEqual([]);
+    expect(receipts.excerpts).toEqual([]);
+    expect(receipts.checks).toEqual([]);
+
+    const artifactResponse = await fetchJson<{ artifact_id: number }>(
+      `${apiBaseUrl}/artifact/${artifactId}`,
+    );
+    expect(artifactResponse.artifact_id).toBe(artifactId);
 
     const outputs = await sysPool.query("select 1 from dbos.operation_outputs limit 1");
     expect(outputs.rowCount).toBe(1);
