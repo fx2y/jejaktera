@@ -17,6 +17,8 @@ create table if not exists doc (
   tenant_id text not null,
   source_sha256 text not null references blob_ref(sha256),
   filename text not null,
+  wf_uuid text not null,
+  function_id int not null,
   ingested_at timestamptz not null default now()
 );
 
@@ -100,10 +102,14 @@ begin
   if not exists (select 1 from pg_constraint where conname = 'derivation_wf_fn_unique') then
     alter table derivation add constraint derivation_wf_fn_unique unique (wf_uuid, function_id);
   end if;
+  if not exists (select 1 from pg_constraint where conname = 'doc_wf_fn_unique') then
+    alter table doc add constraint doc_wf_fn_unique unique (wf_uuid, function_id);
+  end if;
 end
 $$;
 
 create index if not exists deriv_wf_fn_idx on derivation(wf_uuid,function_id);
+create index if not exists doc_wf_fn_idx   on doc(wf_uuid,function_id);
 create index if not exists art_wf_fn_idx  on artifact(wf_uuid,function_id);
 create index if not exists rcpt_wf_fn_idx on receipt_bundle(wf_uuid,function_id);
 create unique index if not exists deriv_unique_transform on derivation(transform,params_sha,in_sha256);

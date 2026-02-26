@@ -170,10 +170,11 @@ describe("integration ring", () => {
       (row) => !row.function_name.toLowerCase().startsWith("dbos."),
     );
     expect(userSteps.map((row) => row.function_name)).toEqual([
+      "resolve_source",
+      "hash_bytes",
       "put_blob",
-      "write_derivation",
-      "create_artifact",
-      "write_receipt_bundle",
+      "write_doc_rows",
+      "parse_document_workflow",
       "record_side_effect_phase_1",
       "record_side_effect_phase_2",
       "probe_no_retry_http",

@@ -9,6 +9,7 @@ queues:
   - name: fde-q
   - name: test-queue
   - name: test-partition-queue
+  - name: parse_q
 runtimeConfig:
   start:
     - node dist/main.js

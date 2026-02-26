@@ -10,6 +10,7 @@ export const dbosQueueDefinitions: readonly DbosQueueDefinition[] = [
   { name: "test-partition-queue", partitionQueue: true },
   { name: "qa", priorityEnabled: true },
   { name: "fde-q", priorityEnabled: true, partitionQueue: true },
+  { name: "parse_q", priorityEnabled: true },
 ];
 
 export const dbosQueueNames = dbosQueueDefinitions.map((queue) => queue.name);
