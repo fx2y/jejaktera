@@ -6,16 +6,26 @@ import { NoRetryHttpClient } from "../services/noRetryHttpClient.js";
 
 const noRetryClient = new NoRetryHttpClient();
 
-const stepRecordSideEffect = DBOS.registerStep(
-  async (stepName: string, receiptId: string): Promise<void> => {
-    const workflowId = DBOS.workflowID;
-    if (!workflowId) {
-      throw new Error("step called outside workflow context");
-    }
-    const dedupeKey = `${workflowId}:${stepName}`;
-    await insertSideEffectOnce(workflowId, stepName, { receiptId, dedupeKey });
-  },
-  { name: "record_side_effect" },
+const createRecordSideEffectStep = (functionName: string, stepName: string) =>
+  DBOS.registerStep(
+    async (receiptId: string): Promise<void> => {
+      const workflowId = DBOS.workflowID;
+      if (!workflowId) {
+        throw new Error("step called outside workflow context");
+      }
+      const dedupeKey = `${workflowId}:${stepName}`;
+      await insertSideEffectOnce(workflowId, stepName, { receiptId, dedupeKey });
+    },
+    { name: functionName },
+  );
+
+const stepRecordSideEffectPhase1 = createRecordSideEffectStep(
+  "record_side_effect_phase_1",
+  "phase_1",
+);
+const stepRecordSideEffectPhase2 = createRecordSideEffectStep(
+  "record_side_effect_phase_2",
+  "phase_2",
 );
 
 const stepProbeNoRetryHttp = DBOS.registerStep(
@@ -54,9 +64,9 @@ const ingestReceiptWorkflowFn = async (
   }
 
   const artifactId = await stepUpsertArtifact(receiptId);
-  await stepRecordSideEffect("phase_1", receiptId);
+  await stepRecordSideEffectPhase1(receiptId);
   await DBOS.sleep(delayMs);
-  await stepRecordSideEffect("phase_2", receiptId);
+  await stepRecordSideEffectPhase2(receiptId);
   const probe = await stepProbeNoRetryHttp();
 
   return {

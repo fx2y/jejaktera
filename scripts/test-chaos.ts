@@ -14,7 +14,7 @@ const sysPool = new Pool({ connectionString: sysDbUrl });
 const apiPort = new URL(apiBaseUrl).port || "80";
 
 function startApi() {
-  return spawn("pnpm", ["-C", "apps/api", "dev"], {
+  return spawn("mise", ["run", "api:start"], {
     stdio: "ignore",
     env: process.env,
   });
@@ -60,10 +60,22 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+async function fetchTimelineStatus(id: string): Promise<string | null> {
+  const response = await fetch(`${apiBaseUrl}/wf/${id}/timeline`);
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`timeline request failed ${response.status}: ${await response.text()}`);
+  }
+  const payload = (await response.json()) as { status: string };
+  return payload.status;
+}
+
 async function pollWorkflowSuccess(id: string): Promise<void> {
   for (let i = 0; i < 120; i += 1) {
-    const status = await fetchJson<{ status: string }>(`${apiBaseUrl}/wf/${id}/timeline`);
-    if (status.status === "SUCCESS") return;
+    const status = await fetchTimelineStatus(id);
+    if (status === "SUCCESS") return;
     await sleep(1000);
   }
   throw new Error("workflow did not reach SUCCESS");
@@ -109,12 +121,49 @@ const main = async (): Promise<void> => {
       [workflowId],
     );
 
-    if (sideEffects.rows.length !== 2 || sideEffects.rows.some((r) => r.count !== 1)) {
+    if (sideEffects.rows.length !== 2 || sideEffects.rows.some((row) => row.count !== 1)) {
       throw new Error(`side effect idempotence failed: ${JSON.stringify(sideEffects.rows)}`);
     }
 
-    // C3_22: Chaos DB assertions for duplicate function_id
-    const outputs = await sysPool.query(
+    const outputs = await sysPool.query<{
+      function_id: number;
+      function_name: string;
+    }>(
+      `select function_id, function_name
+         from dbos.operation_outputs
+        where workflow_uuid = $1
+        order by function_id asc`,
+      [workflowId],
+    );
+
+    const ids = outputs.rows.map((row) => row.function_id);
+    const idsAreContiguous = ids.every((id, index) => {
+      if (index === 0) return true;
+      return id === ids[index - 1] + 1;
+    });
+
+    if (!idsAreContiguous) {
+      throw new Error(`function_id sequence has gaps: ${JSON.stringify(outputs.rows)}`);
+    }
+
+    const userStepNames = outputs.rows
+      .filter((row) => !row.function_name.toLowerCase().startsWith("dbos."))
+      .map((row) => row.function_name);
+
+    const expectedUserStepNames = [
+      "upsert_artifact",
+      "record_side_effect_phase_1",
+      "record_side_effect_phase_2",
+      "probe_no_retry_http",
+    ];
+
+    if (JSON.stringify(userStepNames) !== JSON.stringify(expectedUserStepNames)) {
+      throw new Error(
+        `workflow user-step sequence mismatch expected=${JSON.stringify(expectedUserStepNames)} actual=${JSON.stringify(userStepNames)}`,
+      );
+    }
+
+    const duplicates = await sysPool.query(
       `select function_id, count(*)::int as count
          from dbos.operation_outputs
         where workflow_uuid = $1
@@ -123,8 +172,8 @@ const main = async (): Promise<void> => {
       [workflowId],
     );
 
-    if (outputs.rowCount !== 0) {
-      throw new Error(`duplicate function_id detected: ${JSON.stringify(outputs.rows)}`);
+    if (duplicates.rowCount !== 0) {
+      throw new Error(`duplicate function_id detected: ${JSON.stringify(duplicates.rows)}`);
     }
 
     const wfRows = await sysPool.query(

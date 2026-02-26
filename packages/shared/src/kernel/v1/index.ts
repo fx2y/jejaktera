@@ -96,3 +96,16 @@ export const ReceiptsResSchema = z
     checks: z.array(z.unknown()),
   })
   .strict();
+
+export type StartWfParams = z.infer<typeof StartWfParamsSchema>;
+export type StartWfReq = z.infer<typeof StartWfReqSchema>;
+export type StartWfRes = z.infer<typeof StartWfResSchema>;
+export type WorkflowIdParams = z.infer<typeof WorkflowIdParamsSchema>;
+export type WorkflowStep = z.infer<typeof WorkflowStepSchema>;
+export type StepsRes = z.infer<typeof StepsResSchema>;
+export type TimelineNode = z.infer<typeof TimelineNodeSchema>;
+export type TimelineEdge = z.infer<typeof TimelineEdgeSchema>;
+export type TimelineRes = z.infer<typeof TimelineResSchema>;
+export type ArtifactParams = z.infer<typeof ArtifactParamsSchema>;
+export type ArtifactRes = z.infer<typeof ArtifactResSchema>;
+export type ReceiptsRes = z.infer<typeof ReceiptsResSchema>;

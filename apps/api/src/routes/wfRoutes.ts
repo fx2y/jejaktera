@@ -84,9 +84,14 @@ wfRouter.get("/wf/:id/timeline", async (req, res, next) => {
   }
 });
 
-wfRouter.get("/wf/:id/receipts", (req, res, next) => {
+wfRouter.get("/wf/:id/receipts", async (req, res, next) => {
   try {
-    parseOrThrow(WorkflowIdParamsSchema, req.params, "workflow id is required");
+    const { id } = parseOrThrow(WorkflowIdParamsSchema, req.params, "workflow id is required");
+    const status = await getWorkflowStatus(id);
+    if (!status) {
+      throw new HttpError(404, "workflow not found");
+    }
+
     const payload = ReceiptsResSchema.parse({
       cites: [],
       excerpts: [],

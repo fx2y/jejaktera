@@ -41,6 +41,19 @@ const fetchJson = async <T>(url: string, init?: RequestInit): Promise<T> => {
   return (await response.json()) as T;
 };
 
+const fetchTimelineStatus = async (workflowId: string): Promise<string | null> => {
+  const response = await fetch(`${apiBaseUrl}/wf/${workflowId}/timeline`);
+  if (response.status === 404) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`timeline request failed ${response.status}: ${await response.text()}`);
+  }
+
+  const payload = (await response.json()) as { status: string };
+  return payload.status;
+};
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("integration ring", () => {
@@ -66,10 +79,8 @@ describe("integration ring", () => {
 
     let done = false;
     for (let i = 0; i < 60; i += 1) {
-      const timeline = await fetchJson<{ status: string; nodes: unknown[]; edges: unknown[] }>(
-        `${apiBaseUrl}/wf/${started.workflow_id}/timeline`,
-      );
-      if (timeline.status === "SUCCESS") {
+      const status = await fetchTimelineStatus(started.workflow_id);
+      if (status === "SUCCESS") {
         done = true;
         break;
       }
@@ -118,7 +129,7 @@ describe("integration ring", () => {
     );
     expect(artifactResponse.artifact_id).toBe(artifactId);
 
-    // C3_11: Assert ordered operation_outputs
+    // C3_11: Assert ordered + contiguous operation_outputs.
     const outputs = await sysPool.query<{
       function_id: number;
       function_name: string;
@@ -132,37 +143,70 @@ describe("integration ring", () => {
       [started.workflow_id],
     );
 
-    // We expect 4 user steps + DBOS.sleep
-    // Note: DBOS system steps (like sleep) might also be in operation_outputs depending on version
+    const allIds = outputs.rows.map((row) => row.function_id);
+    const idsAreContiguous = allIds.every((id, index) => {
+      if (index === 0) return true;
+      return id === allIds[index - 1] + 1;
+    });
+    expect(idsAreContiguous).toBe(true);
+
     const userSteps = outputs.rows.filter(
-      (r) => !r.function_name.toLowerCase().startsWith("dbos."),
+      (row) => !row.function_name.toLowerCase().startsWith("dbos."),
     );
-    expect(userSteps.length).toBe(4);
-    const ids = userSteps.map((r) => r.function_id);
-    const isContiguous = ids.every((v, i) => i === 0 || v > ids[i - 1]);
-    expect(isContiguous).toBe(true);
+    expect(userSteps.map((row) => row.function_name)).toEqual([
+      "upsert_artifact",
+      "record_side_effect_phase_1",
+      "record_side_effect_phase_2",
+      "probe_no_retry_http",
+    ]);
 
     // C3_12: Assert once-only side effects + step ids
     const sideEffectsFinal = await appPool.query<{ step_name: string; c: number }>(
       "select step_name, count(*)::int as c from workflow_side_effects where workflow_id = $1 group by step_name",
       [started.workflow_id],
     );
-    expect(sideEffectsFinal.rows.find((r) => r.step_name === "phase_1")?.c).toBe(1);
-    expect(sideEffectsFinal.rows.find((r) => r.step_name === "phase_2")?.c).toBe(1);
+    expect(sideEffectsFinal.rows.find((row) => row.step_name === "phase_1")?.c).toBe(1);
+    expect(sideEffectsFinal.rows.find((row) => row.step_name === "phase_2")?.c).toBe(1);
 
     // C3_13: DB-only reconstruction test
-    const timelineData = await fetchJson<{ nodes: any[]; edges: any[] }>(
+    const timelineData = await fetchJson<{ nodes: Array<{ id: string }>; edges: unknown[] }>(
       `${apiBaseUrl}/wf/${started.workflow_id}/timeline`,
     );
-    // Ensure nodes map to the function_ids we found in operation_outputs
+
     const nodeFunctionIds = timelineData.nodes
-      .map((n: any) => {
-        const parts = n.id.split(":");
-        return Number.parseInt(parts[parts.length - 1], 10);
+      .map((node) => {
+        const parts = node.id.split(":");
+        return Number.parseInt(parts[parts.length - 1] ?? "", 10);
       })
       .sort((a, b) => a - b);
 
-    expect(nodeFunctionIds).toEqual(outputs.rows.map((r) => r.function_id));
+    expect(nodeFunctionIds).toEqual(allIds);
+  });
+
+  it("returns explicit 4xx/404 for invalid client requests", async () => {
+    const invalidStart = await fetch(`${apiBaseUrl}/wf/ingest`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ receiptId: "bad-key" }),
+    });
+    expect(invalidStart.status).toBe(400);
+
+    const unknownType = await fetch(`${apiBaseUrl}/wf/unknown-type`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ receipt_id: "r1", delay_ms: 100 }),
+    });
+    expect(unknownType.status).toBe(404);
+
+    const invalidArtifactId = await fetch(`${apiBaseUrl}/artifact/not-a-number`);
+    expect(invalidArtifactId.status).toBe(400);
+
+    const missingArtifact = await fetch(`${apiBaseUrl}/artifact/999999999`);
+    expect(missingArtifact.status).toBe(404);
+
+    const missingWorkflowId = `missing-${Date.now()}`;
+    const missingReceipts = await fetch(`${apiBaseUrl}/wf/${missingWorkflowId}/receipts`);
+    expect(missingReceipts.status).toBe(404);
   });
 
   it("writes and reads an object through SeaweedFS S3 endpoint", async () => {
@@ -179,14 +223,16 @@ describe("integration ring", () => {
       },
     });
 
-    let lastError: any;
+    let lastError: unknown;
     for (let i = 0; i < 30; i += 1) {
       try {
-        await s3.send(new CreateBucketCommand({ Bucket: bucket })).catch((e) => {
-          if (e.name !== "BucketAlreadyOwnedByYou" && e.name !== "BucketAlreadyExists") {
-            console.error("CreateBucket error:", e);
-          }
-        });
+        await s3
+          .send(new CreateBucketCommand({ Bucket: bucket }))
+          .catch((error: { name?: string }) => {
+            if (error.name !== "BucketAlreadyOwnedByYou" && error.name !== "BucketAlreadyExists") {
+              console.error("CreateBucket error:", error);
+            }
+          });
         const key = `integration/${Date.now()}.txt`;
         await s3.send(
           new PutObjectCommand({
@@ -200,9 +246,9 @@ describe("integration ring", () => {
         const body = await output.Body?.transformToString();
         expect(body).toBe("seaweed-ok");
         return;
-      } catch (err) {
-        lastError = err;
-        console.error(`S3 attempt ${i} failed:`, err);
+      } catch (error) {
+        lastError = error;
+        console.error(`S3 attempt ${i} failed:`, error);
         await sleep(1000);
       }
     }

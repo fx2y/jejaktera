@@ -1,34 +1,30 @@
 import type { Node, Edge } from "reactflow";
+import type { TimelineRes } from "@jejaktera/shared";
 
-export interface TimelineNode {
-  id: string;
+export interface FlowNodeData {
   label: string;
   status: string;
-  output?: any;
-  error?: any;
-  started_at_epoch_ms?: number;
-  completed_at_epoch_ms?: number;
-  [key: string]: any;
-}
-
-export interface TimelineEdge {
-  source: string;
-  target: string;
-}
-
-export interface TimelinePayload {
-  nodes: TimelineNode[];
-  edges: TimelineEdge[];
+  output?: unknown;
+  error?: unknown;
+  started_at_epoch_ms?: number | null | undefined;
+  completed_at_epoch_ms?: number | null | undefined;
+  child_workflow_id?: string | null;
 }
 
 export const transformTimelineToFlow = (
-  payload: TimelinePayload,
-): { nodes: Node[]; edges: Edge[] } => {
-  const nodes: Node[] = (payload.nodes || []).map((n) => {
-    const { label, ...rest } = n;
+  payload: Pick<TimelineRes, "nodes" | "edges">,
+): { nodes: Node<FlowNodeData>[]; edges: Edge[] } => {
+  const nodes: Node<FlowNodeData>[] = (payload.nodes || []).map((n) => {
     return {
       id: n.id,
-      data: { label, ...rest },
+      data: {
+        label: n.label,
+        status: n.status,
+        output: n.output,
+        error: n.error,
+        started_at_epoch_ms: n.started_at_epoch_ms,
+        completed_at_epoch_ms: n.completed_at_epoch_ms,
+      },
       position: { x: 0, y: 0 },
       style: {
         background:

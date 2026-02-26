@@ -23,6 +23,8 @@ export interface TimelineGraph {
 
 const stepStatus = (workflowStatus: string, step: WorkflowStepRow): string => {
   if (step.error !== null) return "ERROR";
+  if (step.completed_at_epoch_ms !== null) return "DONE";
+  if (step.started_at_epoch_ms !== null) return "RUNNING";
   if (workflowStatus === "SUCCESS") return "DONE";
   return "RUNNING";
 };

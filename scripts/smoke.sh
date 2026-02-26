@@ -36,9 +36,9 @@ trap cleanup EXIT
 clear_port_listeners "$api_port"
 clear_port_listeners "$ui_port"
 
-pnpm -C apps/api dev >/tmp/jejaktera-api-smoke.log 2>&1 &
+mise run api:start >/tmp/jejaktera-api-smoke.log 2>&1 &
 api_pid="$!"
-pnpm -C apps/ui dev >/tmp/jejaktera-ui-smoke.log 2>&1 &
+mise run ui:start >/tmp/jejaktera-ui-smoke.log 2>&1 &
 ui_pid="$!"
 
 for _ in $(seq 1 60); do

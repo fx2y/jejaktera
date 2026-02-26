@@ -22,7 +22,7 @@ mise run db:reset
 mise run db:migrate
 
 echo "--- 2. Starting API ---"
-pnpm -C apps/api dev >/tmp/jejaktera-demo.log 2>&1 &
+mise run api:start >/tmp/jejaktera-demo.log 2>&1 &
 API_PID=$!
 
 echo "--- 3. Waiting for Health ---"
@@ -43,7 +43,7 @@ kill -9 "$API_PID"
 clear_listeners
 
 echo "--- 6. Restarting API for Recovery ---"
-pnpm -C apps/api dev >>/tmp/jejaktera-demo.log 2>&1 &
+mise run api:start >>/tmp/jejaktera-demo.log 2>&1 &
 API_PID=$!
 
 echo "--- Waiting for Recovery Health ---"

@@ -61,4 +61,34 @@ describe("timeline assembler", () => {
     ]);
     expect(graph.nodes[0]?.status).toBe("ERROR");
   });
+
+  it("marks completed steps as DONE even when workflow status is ERROR", () => {
+    const graph = buildTimelineGraph("wf-3", "ERROR", [
+      {
+        function_id: 3,
+        function_name: "phase_1",
+        output: { ok: true },
+        error: null,
+        started_at_epoch_ms: 100,
+        completed_at_epoch_ms: 110,
+        child_workflow_id: null,
+      },
+    ]);
+    expect(graph.nodes[0]?.status).toBe("DONE");
+  });
+
+  it("keeps started but incomplete steps as RUNNING", () => {
+    const graph = buildTimelineGraph("wf-4", "PENDING", [
+      {
+        function_id: 4,
+        function_name: "phase_2",
+        output: null,
+        error: null,
+        started_at_epoch_ms: 120,
+        completed_at_epoch_ms: null,
+        child_workflow_id: null,
+      },
+    ]);
+    expect(graph.nodes[0]?.status).toBe("RUNNING");
+  });
 });

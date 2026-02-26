@@ -1,0 +1,214 @@
+:root {
+  --app-bg: #f6f4ef;
+  --app-ink: #192438;
+  --app-muted: #64748b;
+  --app-card: #ffffff;
+  --app-border: #dbe2ec;
+  --app-accent: #d14424;
+  --app-accent-2: #28558e;
+  --app-pale: #f8fafc;
+  --app-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  color: var(--app-ink);
+}
+
+.app-header {
+  padding: 0.5rem 1rem;
+  background: var(--app-ink);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.app-title {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tab-list {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.tab-button {
+  background: transparent;
+  color: #fff;
+  border: 0;
+  padding: 0.35rem 0.75rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.tab-button.active {
+  background: var(--app-accent);
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.status-pill {
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
+
+.run-button {
+  background: var(--app-accent-2);
+  color: #fff;
+  border: 0;
+  padding: 0.4rem 0.8rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.pane-grid {
+  flex: 1;
+  display: grid;
+  grid-template-rows: 1.5fr 1fr;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  background: var(--app-bg);
+}
+
+.timeline-pane {
+  grid-column: 1 / span 2;
+  border-bottom: 1px solid var(--app-border);
+  position: relative;
+  background: var(--app-pale);
+}
+
+.artifacts-pane,
+.receipts-pane {
+  padding: 0.75rem;
+  overflow: auto;
+  background: var(--app-card);
+}
+
+.artifacts-pane {
+  border-right: 1px solid var(--app-border);
+}
+
+.pane-title {
+  margin: 0 0 0.5rem;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  color: var(--app-muted);
+}
+
+.inspector-card {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: var(--app-card);
+  border: 1px solid var(--app-border);
+  padding: 1rem;
+  border-radius: 8px;
+  z-index: 10;
+  width: 260px;
+  font-size: 0.8rem;
+  box-shadow: var(--app-shadow);
+}
+
+.inspector-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.close-button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.inspector-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.5rem;
+}
+
+.inspector-block {
+  margin-top: 0.5rem;
+}
+
+.inspector-error {
+  color: var(--app-accent);
+  margin-top: 0.5rem;
+}
+
+.json-box {
+  overflow: auto;
+  max-height: 160px;
+  background: var(--app-pale);
+  padding: 0.4rem;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  margin: 0.25rem 0;
+  border: 1px solid var(--app-border);
+}
+
+.empty-text {
+  color: #94a3b8;
+  font-size: 0.8rem;
+}
+
+.artifact-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.artifact-item {
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  padding: 0.5rem;
+  font-size: 0.8rem;
+  background: var(--app-pale);
+}
+
+.error-text {
+  color: var(--app-accent);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 720px) {
+  .app-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pane-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(280px, 1.2fr) auto auto;
+  }
+
+  .timeline-pane {
+    grid-column: 1;
+  }
+
+  .artifacts-pane {
+    border-right: 0;
+    border-bottom: 1px solid var(--app-border);
+  }
+
+  .inspector-card {
+    right: 6px;
+    left: 6px;
+    width: auto;
+  }
+}
