@@ -35,6 +35,8 @@ describe("artifact repository", () => {
       owner_id: undefined,
       wf_uuid: undefined,
       function_id: Number.NaN,
+      doc_id: Number.NaN,
+      root_deriv_id: Number.NaN,
     });
   });
 

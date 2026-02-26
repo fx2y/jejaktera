@@ -109,6 +109,8 @@ export const ArtifactResSchema = z
     owner_id: z.string().optional(),
     wf_uuid: z.string().optional(),
     function_id: z.number().int().optional(),
+    doc_id: z.number().int().nullable().optional(),
+    root_deriv_id: z.number().int().nullable().optional(),
     receipts_blob_hash: z.string().optional(), // Legacy compat
   })
   .strict();
@@ -120,6 +122,17 @@ export const ReceiptBundleSchema = z
     blob_sha256: z.string(),
     wf_uuid: z.string(),
     function_id: z.number().int(),
+  })
+  .strict();
+
+export const ReceiptBundlePayloadSchema = z
+  .object({
+    inputs: z.array(z.string()),
+    tool_ver: z.string(),
+    params_hash: z.string(),
+    wf_id: z.string(),
+    step_ids: z.array(z.number().int()),
+    output_shas: z.array(z.string()),
   })
   .strict();
 

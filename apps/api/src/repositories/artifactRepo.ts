@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { getAppPool } from "../db/pools.js";
-import { requireProvenance, toInt } from "./repoUtils.js";
+import { requireProvenance, toInt, toNullableInt } from "./repoUtils.js";
 
 export interface ArtifactRow {
   id: number;
@@ -39,6 +39,8 @@ export interface ArtifactV2Row {
   owner_id: string;
   wf_uuid: string;
   function_id: number;
+  doc_id?: number | null;
+  root_deriv_id?: number | null;
 }
 
 export const createArtifact = async (artifact: Omit<ArtifactV2Row, "id">): Promise<number> => {
@@ -48,8 +50,8 @@ export const createArtifact = async (artifact: Omit<ArtifactV2Row, "id">): Promi
   });
 
   const result = await getAppPool().query<{ id: string | number }>(
-    `insert into artifact (receipt_id, type, title, root_sha256, scope, owner_id, wf_uuid, function_id)
-     values ($1, $2, $3, $4, $5, $6, $7, $8)
+    `insert into artifact (receipt_id, type, title, root_sha256, scope, owner_id, wf_uuid, function_id, doc_id, root_deriv_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      on conflict (wf_uuid, function_id) do nothing
      returning id`,
     [
@@ -61,6 +63,8 @@ export const createArtifact = async (artifact: Omit<ArtifactV2Row, "id">): Promi
       artifact.owner_id,
       artifact.wf_uuid,
       artifact.function_id,
+      artifact.doc_id ?? null,
+      artifact.root_deriv_id ?? null,
     ],
   );
 
@@ -75,8 +79,10 @@ export const createArtifact = async (artifact: Omit<ArtifactV2Row, "id">): Promi
     root_sha256: string;
     scope: "priv" | "team" | "org";
     owner_id: string;
+    doc_id: string | number | null;
+    root_deriv_id: string | number | null;
   }>(
-    `select id, receipt_id, type, title, root_sha256, scope, owner_id
+    `select id, receipt_id, type, title, root_sha256, scope, owner_id, doc_id, root_deriv_id
        from artifact
       where wf_uuid = $1 and function_id = $2`,
     [artifact.wf_uuid, artifact.function_id],
@@ -89,7 +95,9 @@ export const createArtifact = async (artifact: Omit<ArtifactV2Row, "id">): Promi
     existingRow.title !== artifact.title ||
     existingRow.root_sha256 !== artifact.root_sha256 ||
     existingRow.scope !== artifact.scope ||
-    existingRow.owner_id !== artifact.owner_id
+    existingRow.owner_id !== artifact.owner_id ||
+    toNullableInt(existingRow.doc_id) !== toNullableInt(artifact.doc_id ?? null) ||
+    toNullableInt(existingRow.root_deriv_id) !== toNullableInt(artifact.root_deriv_id ?? null)
   ) {
     throw new Error("artifact conflict on existing wf_uuid/function_id");
   }
@@ -109,8 +117,10 @@ export const getArtifactById = async (
     owner_id: string;
     wf_uuid: string;
     function_id: number | string;
+    doc_id: number | string | null;
+    root_deriv_id: number | string | null;
   }>(
-    `select id, receipt_id, type, title, root_sha256, scope, owner_id, wf_uuid, function_id
+    `select id, receipt_id, type, title, root_sha256, scope, owner_id, wf_uuid, function_id, doc_id, root_deriv_id
        from artifact
       where id = $1`,
     [id],
@@ -127,6 +137,8 @@ export const getArtifactById = async (
       owner_id: row.owner_id,
       wf_uuid: row.wf_uuid,
       function_id: toInt(row.function_id),
+      doc_id: toNullableInt(row.doc_id),
+      root_deriv_id: toNullableInt(row.root_deriv_id),
     };
   }
 

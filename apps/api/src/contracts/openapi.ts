@@ -323,6 +323,8 @@ export const openApiSpec = {
           owner_id: { type: "string" },
           wf_uuid: { type: "string" },
           function_id: { type: "integer" },
+          doc_id: { type: ["integer", "null"] },
+          root_deriv_id: { type: ["integer", "null"] },
           receipts_blob_hash: { type: "string" },
         },
       },

@@ -19,4 +19,10 @@ describe("mise task invariants", () => {
       'run = "mise run fmt && mise run lint && mise run type && mise run test:unit && mise run api:contract && echo ring0 complete"',
     );
   });
+
+  it("ensures migration is rerunnable via serial execution", () => {
+    expect(miseToml).toContain(
+      'run = "fnox exec -- bash scripts/db-migrate.sh && fnox exec -- bash scripts/db-migrate.sh"',
+    );
+  });
 });

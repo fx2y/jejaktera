@@ -12,6 +12,14 @@ create table if not exists blob_ref (
   created_at timestamptz not null default now()
 );
 
+create table if not exists doc (
+  doc_id bigserial primary key,
+  tenant_id text not null,
+  source_sha256 text not null references blob_ref(sha256),
+  filename text not null,
+  ingested_at timestamptz not null default now()
+);
+
 create table if not exists derivation (
   id bigserial primary key,
   transform text not null,
@@ -65,10 +73,14 @@ create table if not exists artifact (
   owner_id text not null,
   wf_uuid text not null,
   function_id int not null,
+  doc_id bigint,
+  root_deriv_id bigint,
   created_at timestamptz not null default now()
 );
 
 alter table artifact add column if not exists receipt_id text;
+alter table artifact add column if not exists doc_id bigint;
+alter table artifact add column if not exists root_deriv_id bigint;
 update artifact
 set receipt_id = substring(title from '^Receipt (.+)$')
 where receipt_id is null and title like 'Receipt %';
@@ -94,6 +106,9 @@ $$;
 create index if not exists deriv_wf_fn_idx on derivation(wf_uuid,function_id);
 create index if not exists art_wf_fn_idx  on artifact(wf_uuid,function_id);
 create index if not exists rcpt_wf_fn_idx on receipt_bundle(wf_uuid,function_id);
+create unique index if not exists deriv_unique_transform on derivation(transform,params_sha,in_sha256);
+create index if not exists doc_tenant_ingested_idx on doc(tenant_id, ingested_at);
+create index if not exists artifact_doc_type_created_idx on artifact(doc_id, type, created_at);
 
 create or replace function forbid_mutation() returns trigger as $$
 begin
@@ -116,6 +131,10 @@ begin
   end if;
   if not exists (select 1 from pg_trigger where tgname = 'rcpt_immut') then
     create trigger rcpt_immut before update or delete on receipt_bundle
+    for each row execute function forbid_mutation();
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'doc_immut') then
+    create trigger doc_immut before update or delete on doc
     for each row execute function forbid_mutation();
   end if;
 end

@@ -17,23 +17,28 @@ export const createDerivation = async (derivation: Omit<DerivationRow, "id">): P
     pendingFunctionId: derivation.function_id,
   });
 
-  const result = await getAppPool().query<{ id: string | number }>(
-    `insert into derivation (transform, params_sha, in_sha256, out_sha256, wf_uuid, function_id)
-     values ($1, $2, $3, $4, $5, $6)
-     on conflict (wf_uuid, function_id) do nothing
-     returning id`,
-    [
-      derivation.transform,
-      derivation.params_sha,
-      derivation.in_sha256,
-      derivation.out_sha256,
-      derivation.wf_uuid,
-      derivation.function_id,
-    ],
-  );
+  try {
+    const result = await getAppPool().query<{ id: string | number }>(
+      `insert into derivation (transform, params_sha, in_sha256, out_sha256, wf_uuid, function_id)
+       values ($1, $2, $3, $4, $5, $6)
+       on conflict (wf_uuid, function_id) do nothing
+       returning id`,
+      [
+        derivation.transform,
+        derivation.params_sha,
+        derivation.in_sha256,
+        derivation.out_sha256,
+        derivation.wf_uuid,
+        derivation.function_id,
+      ],
+    );
 
-  const row = result.rows[0];
-  if (row) return toInt(row.id);
+    const row = result.rows[0];
+    if (row) return toInt(row.id);
+  } catch (err: any) {
+    if (err.code !== "23505") throw err;
+    // Fall through to query existing if it's a unique violation
+  }
 
   const existing = await getAppPool().query<{
     id: string | number;
@@ -41,11 +46,20 @@ export const createDerivation = async (derivation: Omit<DerivationRow, "id">): P
     params_sha: string;
     in_sha256: string[];
     out_sha256: string[];
+    wf_uuid: string;
+    function_id: number | string;
   }>(
-    `select id, transform, params_sha, in_sha256, out_sha256
+    `select id, transform, params_sha, in_sha256, out_sha256, wf_uuid, function_id
        from derivation
-      where wf_uuid = $1 and function_id = $2`,
-    [derivation.wf_uuid, derivation.function_id],
+      where (wf_uuid = $1 and function_id = $2)
+         or (transform = $3 and params_sha = $4 and in_sha256 = $5)`,
+    [
+      derivation.wf_uuid,
+      derivation.function_id,
+      derivation.transform,
+      derivation.params_sha,
+      derivation.in_sha256,
+    ],
   );
   const existingRow = existing.rows[0];
   if (!existingRow) throw new Error("Failed to create derivation");

@@ -17,4 +17,33 @@ describe("artifact migration compatibility guards", () => {
     expect(migration).toContain("alter table artifact add column if not exists receipt_id text;");
     expect(migration).toContain("alter table artifact alter column receipt_id set not null;");
   });
+
+  it("defines doc authority table after blob_ref", () => {
+    const blobRefIdx = migration.indexOf("create table if not exists blob_ref");
+    const docIdx = migration.indexOf("create table if not exists doc");
+    expect(blobRefIdx).toBeGreaterThan(-1);
+    expect(docIdx).toBeGreaterThan(-1);
+    expect(docIdx).toBeGreaterThan(blobRefIdx);
+    expect(migration).toContain("source_sha256 text not null references blob_ref(sha256)");
+  });
+
+  it("extends artifact for doc_id and root_deriv_id", () => {
+    expect(migration).toContain("alter table artifact add column if not exists doc_id bigint;");
+    expect(migration).toContain(
+      "alter table artifact add column if not exists root_deriv_id bigint;",
+    );
+  });
+
+  it("enforces transform idempotence key in derivation", () => {
+    expect(migration).toContain(
+      "create unique index if not exists deriv_unique_transform on derivation(transform,params_sha,in_sha256);",
+    );
+  });
+
+  it("applies immutability to doc table", () => {
+    expect(migration).toContain(
+      "if not exists (select 1 from pg_trigger where tgname = 'doc_immut') then",
+    );
+    expect(migration).toContain("create trigger doc_immut before update or delete on doc");
+  });
 });

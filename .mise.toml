@@ -56,7 +56,7 @@ run = "fnox exec -- bash scripts/db-reset.sh"
 
 [tasks."db:migrate"]
 depends = ["db:init"]
-run = "fnox exec -- bash scripts/db-migrate.sh"
+run = "fnox exec -- bash scripts/db-migrate.sh && fnox exec -- bash scripts/db-migrate.sh"
 
 [tasks."dbos:tables:check"]
 run = "fnox exec -- bash scripts/dbos-tables-check.sh"
