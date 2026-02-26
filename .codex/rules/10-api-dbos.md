@@ -22,3 +22,6 @@ paths:
 13. Query bounds mandatory for list/timeline-like routes; reject/clip unbounded input.
 14. Any route/shape change requires synchronized `openapi.ts` + `openapi.json` via `api:contract` gate.
 15. Kernel expansion policy: no new v1 endpoint; additive behavior must be versioned (`v2`/flag) with migration tests.
+16. Provenance Invariant: Every metadata row must pin `wf_uuid` and `function_id`.
+17. App-layer Guard: Metadata writes MUST verify provenance via `dbos.operation_outputs` or `dbos.workflow_status` before commit.
+18. Orchestration Monopoly: Async kickoff MUST use `DBOS.startWorkflow` or `DBOS.enqueue` exclusively; bespoke queues are forbidden.

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { getAppPool } from "../db/pools.js";
-import { toInt } from "./repoUtils.js";
+import { requireProvenance, toInt } from "./repoUtils.js";
 
 export interface ArtifactRow {
   id: number;
@@ -42,6 +42,8 @@ export interface ArtifactV2Row {
 }
 
 export const createArtifact = async (artifact: Omit<ArtifactV2Row, "id">): Promise<number> => {
+  await requireProvenance(artifact.wf_uuid, artifact.function_id);
+
   const result = await getAppPool().query<{ id: string | number }>(
     `insert into artifact (receipt_id, type, title, root_sha256, scope, owner_id, wf_uuid, function_id)
      values ($1, $2, $3, $4, $5, $6, $7, $8)

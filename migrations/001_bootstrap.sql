@@ -7,8 +7,8 @@ create table if not exists blob_ref (
   mime text not null,
   bucket text not null default 'blobs',
   object_key text not null,
-  wf_uuid text,
-  function_id int,
+  wf_uuid text not null,
+  function_id int not null,
   created_at timestamptz not null default now()
 );
 

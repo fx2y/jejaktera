@@ -187,6 +187,95 @@ describe("integration ring", () => {
     expect(nodeFunctionIds).toEqual(allIds);
   });
 
+  it("enforces provenance and supports queue options", async () => {
+    const receiptId = `queue-${Date.now()}`;
+    const workflowId = `wf-custom-${Date.now()}`;
+
+    // 1. Start with custom workflow_id and standard queue options
+    const started = await fetchJson<{ workflow_id: string }>(`${apiBaseUrl}/wf/ingest`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        receipt_id: receiptId,
+        workflow_id: workflowId,
+        delay_ms: 100,
+        queue_name: "test-queue",
+        enqueue_options: {
+          priority: 1,
+          deduplicationID: `dedupe-${receiptId}`,
+        },
+      }),
+    });
+
+    expect(started.workflow_id).toBe(workflowId);
+
+    // Wait for completion
+    let done = false;
+    for (let i = 0; i < 20; i += 1) {
+      const status = await fetchTimelineStatus(workflowId);
+      if (status === "SUCCESS") {
+        done = true;
+        break;
+      }
+      await sleep(500);
+    }
+    expect(done).toBe(true);
+
+    // 2. Test partitioned queue
+    const partReceiptId = `part-${Date.now()}`;
+    const partWorkflowId = `wf-part-${Date.now()}`;
+    await fetchJson<{ workflow_id: string }>(`${apiBaseUrl}/wf/ingest`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        receipt_id: partReceiptId,
+        workflow_id: partWorkflowId,
+        delay_ms: 100,
+        queue_name: "test-partition-queue",
+        enqueue_options: {
+          queuePartitionKey: "p1",
+        },
+      }),
+    });
+
+    // 3. Assert provenance in metadata tables for first workflow
+    const artifact = await appPool.query<{ wf_uuid: string; function_id: number }>(
+      "select wf_uuid, function_id from artifact where wf_uuid = $1",
+      [workflowId],
+    );
+    expect(artifact.rows[0].wf_uuid).toBe(workflowId);
+    expect(artifact.rows[0].function_id).toBeDefined();
+
+    const blob = await appPool.query<{ wf_uuid: string; function_id: number }>(
+      "select wf_uuid, function_id from blob_ref where wf_uuid = $1",
+      [workflowId],
+    );
+    expect(blob.rows[0].wf_uuid).toBe(workflowId);
+    expect(blob.rows[0].function_id).toBeDefined();
+
+    // 3. Verify that every artifact/blob row has a corresponding entry in dbos.operation_outputs
+    const provenanceCheck = await appPool.query<{
+      table_name: string;
+      wf_uuid: string;
+      function_id: number;
+    }>(
+      `select 'artifact' as table_name, wf_uuid, function_id from artifact where wf_uuid = $1
+       union all
+       select 'blob_ref' as table_name, wf_uuid, function_id from blob_ref where wf_uuid = $1
+       union all
+       select 'receipt_bundle' as table_name, wf_uuid, function_id from receipt_bundle where wf_uuid = $1`,
+      [workflowId],
+    );
+
+    for (const row of provenanceCheck.rows) {
+      const op = await sysPool.query(
+        "select 1 from dbos.operation_outputs where workflow_uuid = $1 and function_id = $2",
+        [row.wf_uuid, row.function_id],
+      );
+      expect(op.rowCount, `Missing provenance for ${row.table_name}`).toBe(1);
+    }
+  });
+
   it("returns explicit 4xx/404 for invalid client requests", async () => {
     const invalidStart = await fetch(`${apiBaseUrl}/wf/ingest`, {
       method: "POST",

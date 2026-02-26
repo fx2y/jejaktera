@@ -1,6 +1,10 @@
 name: jejaktera
 language: node
+applicationVersion: "0.1.0"
+runAdminServer: false
 system_database_url: ${DBOS_SYSTEM_DATABASE_URL}
+queues:
+  - name: default
 runtimeConfig:
   start:
     - node dist/main.js

@@ -30,7 +30,17 @@ wfRouter.post("/wf/:type", async (req, res, next) => {
       throw new HttpError(404, `workflow type not found: ${type}`);
     }
 
-    const params = body.workflow_id ? { workflowID: body.workflow_id } : undefined;
+    const params: any = {};
+    if (body.workflow_id) params.workflowID = body.workflow_id;
+    if (body.queue_name) params.queueName = body.queue_name;
+    if (body.enqueue_options) {
+      params.enqueueOptions = {
+        deduplicationID: body.enqueue_options.deduplicationID,
+        priority: body.enqueue_options.priority,
+        queuePartitionKey: body.enqueue_options.queuePartitionKey,
+      };
+    }
+
     const handle = await DBOS.startWorkflow(workflow, params)(
       body.receipt_id,
       body.delay_ms ?? 1_000,

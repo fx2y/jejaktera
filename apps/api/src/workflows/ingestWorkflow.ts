@@ -10,7 +10,7 @@ const noRetryClient = new NoRetryHttpClient();
 
 const stepPutBlob = DBOS.registerStep(
   async (buf: Buffer, mime: string): Promise<BlobRef> => {
-    return putBlob(buf, mime, DBOS.workflowID, DBOS.stepID);
+    return putBlob(buf, mime, DBOS.workflowID as string, DBOS.stepID as number);
   },
   { name: "put_blob" },
 );

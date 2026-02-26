@@ -11,6 +11,15 @@ export const StartWfReqSchema = z
     receipt_id: z.string().min(1),
     delay_ms: z.number().int().min(0).max(60_000).optional(),
     workflow_id: z.string().min(1).optional(),
+    queue_name: z.string().min(1).optional(),
+    enqueue_options: z
+      .object({
+        deduplicationID: z.string().optional(),
+        priority: z.number().int().optional(),
+        queuePartitionKey: z.string().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

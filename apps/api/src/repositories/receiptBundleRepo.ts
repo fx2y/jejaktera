@@ -1,5 +1,5 @@
 import { getAppPool } from "../db/pools.js";
-import { toInt } from "./repoUtils.js";
+import { requireProvenance, toInt } from "./repoUtils.js";
 
 export interface ReceiptBundleRow {
   id: number;
@@ -10,6 +10,8 @@ export interface ReceiptBundleRow {
 }
 
 export const writeReceiptBundle = async (bundle: Omit<ReceiptBundleRow, "id">): Promise<number> => {
+  await requireProvenance(bundle.wf_uuid, bundle.function_id);
+
   const result = await getAppPool().query<{ id: string | number }>(
     `insert into receipt_bundle (kind, blob_sha256, wf_uuid, function_id)
      values ($1, $2, $3, $4)

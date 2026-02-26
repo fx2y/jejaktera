@@ -151,7 +151,9 @@ const main = async (): Promise<void> => {
       .map((row) => row.function_name);
 
     const expectedUserStepNames = [
-      "upsert_artifact",
+      "put_blob",
+      "create_artifact",
+      "write_receipt_bundle",
       "record_side_effect_phase_1",
       "record_side_effect_phase_2",
       "probe_no_retry_http",
@@ -174,6 +176,32 @@ const main = async (): Promise<void> => {
 
     if (duplicates.rowCount !== 0) {
       throw new Error(`duplicate function_id detected: ${JSON.stringify(duplicates.rows)}`);
+    }
+
+    // Provenance check: every row in metadata tables must have a corresponding dbos.operation_outputs entry
+    const provenanceCheck = await appPool.query<{
+      table_name: string;
+      wf_uuid: string;
+      function_id: number;
+    }>(
+      `select 'artifact' as table_name, wf_uuid, function_id from artifact where wf_uuid = $1
+       union all
+       select 'blob_ref' as table_name, wf_uuid, function_id from blob_ref where wf_uuid = $1
+       union all
+       select 'receipt_bundle' as table_name, wf_uuid, function_id from receipt_bundle where wf_uuid = $1`,
+      [workflowId],
+    );
+
+    for (const row of provenanceCheck.rows) {
+      const op = await sysPool.query(
+        "select 1 from dbos.operation_outputs where workflow_uuid = $1 and function_id = $2",
+        [row.wf_uuid, row.function_id],
+      );
+      if (op.rowCount !== 1) {
+        throw new Error(
+          `provenance failed for ${row.table_name}: no operation_output for ${row.wf_uuid}:${row.function_id}`,
+        );
+      }
     }
 
     const wfRows = await sysPool.query(

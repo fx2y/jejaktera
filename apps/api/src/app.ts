@@ -1,3 +1,4 @@
+import "./dbosInit.js";
 import { DBOS } from "@dbos-inc/dbos-sdk";
 import cors from "cors";
 import express from "express";
@@ -7,18 +8,6 @@ import { closePools } from "./db/pools.js";
 import { HttpError } from "./routes/httpError.js";
 import { apiRouter } from "./routes/api.js";
 import "./workflows/ingestWorkflow.js";
-
-const dbosConfigSet = (() => {
-  DBOS.setConfig({
-    name: "jejaktera-api",
-    systemDatabaseUrl: env.systemDatabaseUrl,
-    applicationVersion: "0.1.0",
-    runAdminServer: false,
-  });
-  return true;
-})();
-
-void dbosConfigSet;
 
 export interface StartedApp {
   server: Server;

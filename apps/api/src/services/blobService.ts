@@ -1,5 +1,6 @@
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getAppPool } from "../db/pools.js";
+import { requireProvenance } from "../repositories/repoUtils.js";
 import { computeSha256, getObjectKey } from "./hashUtils.js";
 import { BUCKETS, s3Client } from "./s3Client.js";
 
@@ -12,8 +13,8 @@ export interface BlobRef {
 export const putBlob = async (
   buf: Buffer,
   mime: string,
-  wfUuid?: string,
-  functionId?: number,
+  wfUuid: string,
+  functionId: number,
 ): Promise<BlobRef> => {
   const sha256 = computeSha256(buf);
   const key = getObjectKey(sha256);
@@ -36,6 +37,9 @@ export const putBlob = async (
       throw error;
     }
   }
+
+  // App-layer provenance guard: before metadata insert, ensure row exists in dbos.operation_outputs
+  await requireProvenance(wfUuid, functionId);
 
   // Idempotent DB insert
   await getAppPool().query(
