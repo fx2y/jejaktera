@@ -1,4 +1,5 @@
 import { getSystemPool } from "../db/pools.js";
+import { toInt, toNullableInt } from "./repoUtils.js";
 
 interface OperationOutputDbRow {
   function_id: number | string;
@@ -19,17 +20,6 @@ export interface WorkflowStepRow {
   completed_at_epoch_ms: number | null;
   child_workflow_id: string | null;
 }
-
-const toInt = (value: number | string): number => {
-  if (typeof value === "number") return value;
-  return Number.parseInt(value, 10);
-};
-
-const toNullableInt = (value: number | string | null): number | null => {
-  if (value === null) return null;
-  if (typeof value === "number") return value;
-  return Number.parseInt(value, 10);
-};
 
 export const listWorkflowSteps = async (workflowId: string): Promise<WorkflowStepRow[]> => {
   const result = await getSystemPool().query<OperationOutputDbRow>(

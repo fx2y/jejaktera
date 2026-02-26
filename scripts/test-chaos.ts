@@ -113,6 +113,20 @@ const main = async (): Promise<void> => {
       throw new Error(`side effect idempotence failed: ${JSON.stringify(sideEffects.rows)}`);
     }
 
+    // C3_22: Chaos DB assertions for duplicate function_id
+    const outputs = await sysPool.query(
+      `select function_id, count(*)::int as count
+         from dbos.operation_outputs
+        where workflow_uuid = $1
+        group by function_id
+        having count(*) > 1`,
+      [workflowId],
+    );
+
+    if (outputs.rowCount !== 0) {
+      throw new Error(`duplicate function_id detected: ${JSON.stringify(outputs.rows)}`);
+    }
+
     const wfRows = await sysPool.query(
       `select status
          from dbos.workflow_status

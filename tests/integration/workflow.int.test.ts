@@ -118,8 +118,51 @@ describe("integration ring", () => {
     );
     expect(artifactResponse.artifact_id).toBe(artifactId);
 
-    const outputs = await sysPool.query("select 1 from dbos.operation_outputs limit 1");
-    expect(outputs.rowCount).toBe(1);
+    // C3_11: Assert ordered operation_outputs
+    const outputs = await sysPool.query<{
+      function_id: number;
+      function_name: string;
+      output: string;
+      error: string;
+    }>(
+      `select function_id, function_name, output, error
+         from dbos.operation_outputs
+        where workflow_uuid = $1
+        order by function_id asc`,
+      [started.workflow_id],
+    );
+
+    // We expect 4 user steps + DBOS.sleep
+    // Note: DBOS system steps (like sleep) might also be in operation_outputs depending on version
+    const userSteps = outputs.rows.filter(
+      (r) => !r.function_name.toLowerCase().startsWith("dbos."),
+    );
+    expect(userSteps.length).toBe(4);
+    const ids = userSteps.map((r) => r.function_id);
+    const isContiguous = ids.every((v, i) => i === 0 || v > ids[i - 1]);
+    expect(isContiguous).toBe(true);
+
+    // C3_12: Assert once-only side effects + step ids
+    const sideEffectsFinal = await appPool.query<{ step_name: string; c: number }>(
+      "select step_name, count(*)::int as c from workflow_side_effects where workflow_id = $1 group by step_name",
+      [started.workflow_id],
+    );
+    expect(sideEffectsFinal.rows.find((r) => r.step_name === "phase_1")?.c).toBe(1);
+    expect(sideEffectsFinal.rows.find((r) => r.step_name === "phase_2")?.c).toBe(1);
+
+    // C3_13: DB-only reconstruction test
+    const timelineData = await fetchJson<{ nodes: any[]; edges: any[] }>(
+      `${apiBaseUrl}/wf/${started.workflow_id}/timeline`,
+    );
+    // Ensure nodes map to the function_ids we found in operation_outputs
+    const nodeFunctionIds = timelineData.nodes
+      .map((n: any) => {
+        const parts = n.id.split(":");
+        return Number.parseInt(parts[parts.length - 1], 10);
+      })
+      .sort((a, b) => a - b);
+
+    expect(nodeFunctionIds).toEqual(outputs.rows.map((r) => r.function_id));
   });
 
   it("writes and reads an object through SeaweedFS S3 endpoint", async () => {

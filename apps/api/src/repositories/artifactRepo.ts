@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { getAppPool } from "../db/pools.js";
+import { toInt } from "./repoUtils.js";
 
 export interface ArtifactRow {
   id: number;
@@ -24,7 +25,7 @@ export const upsertArtifact = async (receiptId: string): Promise<ArtifactRow> =>
   }
   return {
     ...row,
-    id: typeof row.id === "string" ? Number.parseInt(row.id, 10) : row.id,
+    id: toInt(row.id),
   };
 };
 
@@ -39,6 +40,6 @@ export const getArtifactById = async (id: number): Promise<ArtifactRow | null> =
   if (!row) return null;
   return {
     ...row,
-    id: typeof row.id === "string" ? Number.parseInt(row.id, 10) : row.id,
+    id: toInt(row.id),
   };
 };
