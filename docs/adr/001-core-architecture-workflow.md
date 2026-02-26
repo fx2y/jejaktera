@@ -13,7 +13,7 @@ graph TD
   F --> DBOS[DBOS TS v4 Workflow Engine]
   DBOS --> PG[(Postgres 18.2 + Vector + BM25)]
   DBOS --> S3[SeaweedFS S3]
-  DBOS --> UI[Vite/React UI :13000]
+  DBOS --> UI[ReactFlow DAG UI :13000]
   
   subgraph Verification Rings
     R0[R0: Fast / No-Docker / Unit]
@@ -49,6 +49,12 @@ graph TD
     *   **R1 (Int)**: `infra reset` -> `migrate` -> `test:int` -> `dbos:tables:check`. MUST be serialized.
     *   **R2 (Adv)**: `test:chaos` (kill/resume invariant) -> `perf:budgets` -> `fixtures:refresh`.
 *   **Chaos Invariant**: Purge stale listeners + kill process trees before health checks. No zombie workers.
+
+## 5. Kernel API & UI Protocol
+*   **Frozen Surface**: Only 5 endpoints exposed: `/wf/:type`, `/wf/:id/timeline`, `/wf/:id/steps`, `/artifact/:id`, `/wf/:id/receipts`.
+*   **Snake Case**: ALL JSON payload keys MUST be `snake_case` (e.g., `workflow_id`, `receipt_id`).
+*   **UI DAG**: Timeline rendered via `ReactFlow` + `dagre`; node IDs stable as `${wf_id}:${func_id}`.
+*   **UI Shell**: Mandatory 3-pane layout (Timeline, Artifacts, Receipts) with 6-tab navigation.
 
 ## Examples & Snippets
 

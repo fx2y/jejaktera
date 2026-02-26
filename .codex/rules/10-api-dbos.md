@@ -14,3 +14,5 @@ paths:
 6. Query endpoints must clamp limits (`timeline<=200`, `search<=50` style caps).
 7. Route/shape change requires `apps/api/src/contracts/openapi.ts` + `apps/api/openapi.json` sync (`api:contract` gate).
 8. DBOS truth checks rely on `dbos.workflow_status` + `dbos.operation_outputs`; do not replace with mocks in integration.
+9. Kernel API frozen: only 5 endpoints (`/wf/:type`, `/wf/:id/timeline`, `/wf/:id/steps`, `/artifact/:id`, `/wf/:id/receipts`); snake_case only.
+10. Timeline endpoint must reconstruct DAG solely from DBOS system tables (no app-local state).

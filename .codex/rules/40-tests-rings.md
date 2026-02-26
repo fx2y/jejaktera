@@ -16,3 +16,4 @@ paths:
 5. Chaos invariant: workflow survives worker kill; side effects remain exactly-once per step.
 6. Perf gate (`hyperfine`) fails on budget breach; adjust threshold only with measured evidence.
 7. Fixture/receipt gates are quality checks, not optional docs.
+8. Durability proof: assert completed `function_id` never re-executed in `dbos.operation_outputs`.
