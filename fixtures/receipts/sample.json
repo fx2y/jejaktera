@@ -1,0 +1,9 @@
+{
+  "artifactId": "sample-receipt",
+  "citations": [
+    {
+      "source": "fixtures/docs/sample.pdf",
+      "quote": "line item total"
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+[tools]
+node = "24"
+pnpm = "10.30.2"
+fnox = "latest"
+watchexec = "latest"
+jq = "latest"
+ripgrep = "latest"
+fd = "latest"
+hyperfine = "latest"
+
+[env]
+MISE_ENV = "dev"
+MISE_JOBS = "8"
+DATABASE_URL = "postgresql://postgres:postgres@localhost:55432/jejaktera"
+DBOS_SYSTEM_DATABASE_URL = "postgresql://postgres:postgres@localhost:55432/dbos_sys"
+DATABASE_ADMIN_URL = "postgresql://postgres:postgres@localhost:55432/postgres"
+SEAWEED_S3_ENDPOINT = "http://127.0.0.1:18333"
+SEAWEED_S3_ACCESS_KEY = "any"
+SEAWEED_S3_SECRET_KEY = "any"
+SEAWEED_BUCKET = "jejaktera-dev"
+API_PORT = "18081"
+UI_PORT = "13000"
+API_BASE_URL = "http://127.0.0.1:18081"
+
+[task_config]
+dir = "{{cwd}}"
+
+[tasks.bootstrap]
+description = "Deterministic first-run bootstrap"
+depends = ["smoke"]
+run = "echo bootstrap complete"
+
+[tasks."bootstrap:toolchain"]
+run = "mise install"
+
+[tasks."bootstrap:secrets"]
+depends = ["bootstrap:toolchain"]
+run = "bash scripts/secrets-init.sh"
+
+[tasks."infra:up"]
+depends = ["bootstrap:toolchain"]
+run = "docker compose up -d pg weed"
+
+[tasks."infra:down"]
+run = "docker compose down -v"
+
+[tasks."infra:logs"]
+run = "docker compose logs -f --tail=200"
+
+[tasks."db:init"]
+depends = ["infra:up", "bootstrap:secrets"]
+run = "fnox exec -- bash scripts/db-init.sh"
+
+[tasks."db:reset"]
+run = "fnox exec -- bash scripts/db-reset.sh"
+
+[tasks."db:migrate"]
+depends = ["db:init"]
+run = "fnox exec -- bash scripts/db-migrate.sh"
+
+[tasks."dbos:tables:check"]
+run = "fnox exec -- bash scripts/dbos-tables-check.sh"
+
+[tasks."api:build"]
+sources = ["apps/api/src/**", "apps/api/package.json", "pnpm-lock.yaml", "tsconfig.base.json"]
+outputs = { auto = true }
+run = "pnpm -C apps/api build"
+
+[tasks."ui:build"]
+sources = ["apps/ui/src/**", "apps/ui/public/**", "apps/ui/package.json", "pnpm-lock.yaml", "tsconfig.base.json"]
+outputs = { auto = true }
+run = "pnpm -C apps/ui build"
+
+[tasks."api:start"]
+run = "fnox exec -- pnpm -C apps/api dev"
+
+[tasks."ui:start"]
+run = "fnox exec -- pnpm -C apps/ui dev"
+
+[tasks.smoke]
+depends = ["db:migrate", "api:build", "ui:build"]
+run = "fnox exec -- bash scripts/smoke.sh"
+
+[tasks.fmt]
+run = "pnpm -w fmt"
+
+[tasks.lint]
+run = "pnpm -w lint"
+
+[tasks.type]
+run = "pnpm -w typecheck"
+
+[tasks."test:unit"]
+run = "pnpm -w test:unit"
+
+[tasks."api:contract"]
+run = "pnpm -w api:contract"
+
+[tasks.verify]
+depends = ["fmt", "lint", "type", { task = "test:unit" }, { task = "api:contract" }]
+run = "echo ring0 complete"
+
+[tasks."test:int"]
+depends = ["infra:up", "db:reset", "db:migrate"]
+run = "fnox exec -- pnpm -w test:int"
+
+[tasks."receipts:golden"]
+run = "pnpm -w receipts:golden"
+
+[tasks.ci]
+depends = ["verify"]
+run = "mise run test:int && mise run dbos:tables:check && mise run receipts:golden && echo ring1 complete"
+
+[tasks."test:chaos"]
+depends = ["infra:up", "db:reset", "db:migrate"]
+run = "fnox exec -- pnpm -w test:chaos"
+
+[tasks."perf:budgets"]
+run = "pnpm -w perf:budgets"
+
+[tasks."fixtures:refresh"]
+run = "bash scripts/fixtures-refresh.sh"
+
+[tasks.nightly]
+depends = [{ task = "test:chaos" }, { task = "perf:budgets" }, { task = "fixtures:refresh" }]
+run = "echo ring2 complete"
+
+[tasks."watch:unit"]
+run = "mise watch test:unit"
+
+[tasks.x]
+raw = true
+run = "fnox exec -- {{arg(name='cmd')}}"

@@ -1,0 +1,35 @@
+services:
+  pg:
+    build:
+      context: ./infra/postgres
+    image: jejaktera/postgres18-search:local
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: postgres
+    command: ["postgres", "-c", "shared_preload_libraries=pg_textsearch"]
+    ports:
+      - "55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  weed:
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.conf"]
+    volumes:
+      - ./infra/seaweed/s3.conf:/etc/seaweedfs/s3.conf:ro
+    ports:
+      - "19333:9333"
+      - "18333:8333"
+      - "18888:8888"
+      - "17333:7333"
+
+  otel:
+    image: otel/opentelemetry-collector-contrib:0.121.0
+    profiles: ["otel"]
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    ports:
+      - "4317:4317"
+      - "4318:4318"
