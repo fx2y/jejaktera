@@ -8,7 +8,11 @@ export const artifactRouter: Router = Router();
 
 artifactRouter.get("/artifact/:id", async (req, res, next) => {
   try {
-    const { id } = parseOrThrow(ArtifactParamsSchema, req.params, "artifact id must be a positive integer");
+    const { id } = parseOrThrow(
+      ArtifactParamsSchema,
+      req.params,
+      "artifact id must be a positive integer",
+    );
     const artifact = await getArtifactById(id);
     if (!artifact) {
       throw new HttpError(404, "artifact not found");

@@ -38,8 +38,17 @@ const parseApiResponse = async (response: Response): Promise<unknown> => {
   }
 };
 
-const fetchKernelJson = async <T,>(path: string, init?: RequestInit): Promise<T> => {
+const fetchKernelJson = async <T,>(
+  path: string,
+  init?: RequestInit,
+  options: { tolerate404?: boolean } = {},
+): Promise<T | null> => {
   const response = await fetch(`${config.apiBaseUrl}${path}`, init);
+
+  if (response.status === 404 && options.tolerate404) {
+    return null;
+  }
+
   const parsed = await parseApiResponse(response);
 
   if (!response.ok) {
@@ -92,7 +101,13 @@ const App: FC = () => {
   const fetchTimeline = useCallback(async () => {
     if (!activeWorkflowId) return;
     try {
-      const payload = await fetchKernelJson<TimelineRes>(`/wf/${activeWorkflowId}/timeline`);
+      const payload = await fetchKernelJson<TimelineRes>(
+        `/wf/${activeWorkflowId}/timeline`,
+        undefined,
+        { tolerate404: true },
+      );
+      if (!payload) return;
+
       const { nodes: rawNodes, edges: rawEdges } = transformTimelineToFlow(payload);
       const positionedNodes = applyDagreLayout(rawNodes, rawEdges);
 
@@ -109,7 +124,12 @@ const App: FC = () => {
   const fetchReceipts = useCallback(async () => {
     if (!activeWorkflowId) return;
     try {
-      const payload = await fetchKernelJson<ReceiptsRes>(`/wf/${activeWorkflowId}/receipts`);
+      const payload = await fetchKernelJson<ReceiptsRes>(
+        `/wf/${activeWorkflowId}/receipts`,
+        undefined,
+        { tolerate404: true },
+      );
+      if (!payload) return;
       setReceipts(payload);
     } catch (error) {
       const message = error instanceof Error ? error.message : "failed to fetch receipts";
@@ -121,16 +141,24 @@ const App: FC = () => {
   const fetchArtifacts = useCallback(async () => {
     if (!activeWorkflowId) return;
     try {
-      const stepsPayload = await fetchKernelJson<StepsRes>(`/wf/${activeWorkflowId}/steps`);
+      const stepsPayload = await fetchKernelJson<StepsRes>(
+        `/wf/${activeWorkflowId}/steps`,
+        undefined,
+        { tolerate404: true },
+      );
+      if (!stepsPayload) return;
+
       const artifactIds = extractArtifactIdsFromSteps(stepsPayload.steps);
       if (artifactIds.length === 0) {
         setArtifacts([]);
         return;
       }
 
-      const loadedArtifacts = await Promise.all(
-        artifactIds.map((artifactId) => fetchKernelJson<ArtifactRes>(`/artifact/${artifactId}`)),
-      );
+      const loadedArtifacts = (
+        await Promise.all(
+          artifactIds.map((artifactId) => fetchKernelJson<ArtifactRes>(`/artifact/${artifactId}`)),
+        )
+      ).filter((a): a is ArtifactRes => a !== null);
       setArtifacts(loadedArtifacts);
     } catch (error) {
       const message = error instanceof Error ? error.message : "failed to fetch artifacts";
@@ -160,8 +188,8 @@ const App: FC = () => {
 
   // ReactFlow 11 + React 19 requires a narrowed cast for JSX compatibility.
   const RF = ReactFlow as unknown as FC<ReactFlowProps>;
-  const hasOutput = selectedNode !== null && "output" in selectedNode;
-  const hasError = selectedNode !== null && "error" in selectedNode;
+  const hasOutput = selectedNode !== null && selectedNode.output !== undefined;
+  const hasError = selectedNode !== null && selectedNode.error !== undefined;
 
   return (
     <div className="app-shell">
@@ -251,7 +279,11 @@ const App: FC = () => {
                     <strong>Receipt</strong>: {artifact.receipt_id}
                   </div>
                   <div>
-                    <strong>Hash</strong>: {artifact.receipts_blob_hash}
+                    <strong>Provenance</strong>: {artifact.wf_uuid?.slice(0, 8)}:
+                    {artifact.function_id}
+                  </div>
+                  <div>
+                    <strong>Root SHA</strong>: {artifact.root_sha256.slice(0, 12)}...
                   </div>
                 </article>
               ))}
@@ -264,7 +296,31 @@ const App: FC = () => {
           {!receipts ? (
             <p className="empty-text">No receipts found.</p>
           ) : (
-            <pre className="json-box">{JSON.stringify(receipts, null, 2)}</pre>
+            <div className="receipt-content">
+              {receipts.cites.length > 0 && (
+                <div className="receipt-section">
+                  <strong>Citations:</strong>
+                  <pre className="json-box">{JSON.stringify(receipts.cites, null, 2)}</pre>
+                </div>
+              )}
+              {receipts.excerpts.length > 0 && (
+                <div className="receipt-section">
+                  <strong>Excerpts:</strong>
+                  <pre className="json-box">{JSON.stringify(receipts.excerpts, null, 2)}</pre>
+                </div>
+              )}
+              {receipts.checks.length > 0 && (
+                <div className="receipt-section">
+                  <strong>Checks:</strong>
+                  <pre className="json-box">{JSON.stringify(receipts.checks, null, 2)}</pre>
+                </div>
+              )}
+              {receipts.cites.length === 0 &&
+                receipts.excerpts.length === 0 &&
+                receipts.checks.length === 0 && (
+                  <p className="empty-text">Empty receipt payload.</p>
+                )}
+            </div>
           )}
           {errorText && <p className="error-text">{errorText}</p>}
         </section>

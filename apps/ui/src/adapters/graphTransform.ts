@@ -9,6 +9,7 @@ export interface FlowNodeData {
   started_at_epoch_ms?: number | null | undefined;
   completed_at_epoch_ms?: number | null | undefined;
   child_workflow_id?: string | null;
+  attachments?: any[] | undefined;
 }
 
 export const transformTimelineToFlow = (
@@ -18,16 +19,19 @@ export const transformTimelineToFlow = (
     const isDone = n.status === "completed" || n.status === "DONE";
     const isError = n.status === "failed" || n.status === "ERROR";
 
+    const data: FlowNodeData = {
+      label: n.label,
+      status: n.status,
+      output: n.output,
+      error: n.error,
+      started_at_epoch_ms: n.started_at_epoch_ms,
+      completed_at_epoch_ms: n.completed_at_epoch_ms,
+      attachments: n.attachments,
+    };
+
     return {
       id: n.id,
-      data: {
-        label: n.label,
-        status: n.status,
-        output: n.output,
-        error: n.error,
-        started_at_epoch_ms: n.started_at_epoch_ms,
-        completed_at_epoch_ms: n.completed_at_epoch_ms,
-      },
+      data,
       position: { x: 0, y: 0 },
       className: `wf-node ${isDone ? "wf-node-done" : isError ? "wf-node-error" : ""}`,
     };

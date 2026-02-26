@@ -65,7 +65,9 @@ export const createArtifact = async (artifact: Omit<ArtifactV2Row, "id">): Promi
   return toInt(row.id);
 };
 
-export const getArtifactById = async (id: number): Promise<Partial<ArtifactV2Row> & { id: number; receipts_blob_hash?: string } | null> => {
+export const getArtifactById = async (
+  id: number,
+): Promise<(Partial<ArtifactV2Row> & { id: number; receipts_blob_hash?: string }) | null> => {
   const result = await getAppPool().query<{
     id: number | string;
     receipt_id: string;

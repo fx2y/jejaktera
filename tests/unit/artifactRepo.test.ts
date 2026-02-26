@@ -34,7 +34,7 @@ describe("artifact repository", () => {
       scope: undefined,
       owner_id: undefined,
       wf_uuid: undefined,
-      function_id: NaN,
+      function_id: Number.NaN,
     });
   });
 

@@ -23,7 +23,11 @@ export const wfRouter: Router = Router();
 
 wfRouter.post("/wf/:type", async (req, res, next) => {
   try {
-    const { type } = parseOrThrow(StartWfParamsSchema, req.params, "workflow type must be provided");
+    const { type } = parseOrThrow(
+      StartWfParamsSchema,
+      req.params,
+      "workflow type must be provided",
+    );
     const body = parseOrThrow(StartWfReqSchema, req.body ?? {}, "invalid start workflow payload");
     const workflow = kernelWorkflows[type as keyof typeof kernelWorkflows];
     if (!workflow) {
@@ -41,7 +45,10 @@ wfRouter.post("/wf/:type", async (req, res, next) => {
       };
     }
 
-    const handle = await DBOS.startWorkflow(workflow, params)(body.receipt_id, body.delay_ms ?? 1_000);
+    const handle = await DBOS.startWorkflow(workflow, params)(
+      body.receipt_id,
+      body.delay_ms ?? 1_000,
+    );
     const payload = StartWfResSchema.parse({ workflow_id: handle.workflowID });
     res.json(payload);
   } catch (error) {

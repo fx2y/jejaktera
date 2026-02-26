@@ -107,14 +107,18 @@ describe("integration ring", () => {
       throw new Error("artifact id missing");
     }
 
-    const steps = await fetchJson<{ steps: unknown[] }>(`${apiBaseUrl}/wf/${started.workflow_id}/steps`);
+    const steps = await fetchJson<{ steps: unknown[] }>(
+      `${apiBaseUrl}/wf/${started.workflow_id}/steps`,
+    );
     expect(steps.steps.length).toBeGreaterThan(0);
 
     const timeline = await fetchJson<{ nodes: Array<{ attachments?: unknown[] }> }>(
       `${apiBaseUrl}/wf/${started.workflow_id}/timeline`,
     );
     expect(timeline.nodes.length).toBeGreaterThan(0);
-    const nodesWithAttachments = timeline.nodes.filter((n) => n.attachments && n.attachments.length > 0);
+    const nodesWithAttachments = timeline.nodes.filter(
+      (n) => n.attachments && n.attachments.length > 0,
+    );
     expect(nodesWithAttachments.length).toBeGreaterThan(0);
 
     const receipts = await fetchJson<{

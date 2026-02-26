@@ -47,7 +47,9 @@ export interface AttachmentPointer {
   function_id: number;
 }
 
-export const listAttachmentsForWorkflow = async (workflowId: string): Promise<AttachmentPointer[]> => {
+export const listAttachmentsForWorkflow = async (
+  workflowId: string,
+): Promise<AttachmentPointer[]> => {
   const attachments: AttachmentPointer[] = [];
 
   const [artifacts, derivations, receipts] = await Promise.all([
@@ -69,7 +71,11 @@ export const listAttachmentsForWorkflow = async (workflowId: string): Promise<At
     attachments.push({ type: "artifact", id: toInt(row.id), function_id: toInt(row.function_id) });
   }
   for (const row of derivations.rows) {
-    attachments.push({ type: "derivation", id: toInt(row.id), function_id: toInt(row.function_id) });
+    attachments.push({
+      type: "derivation",
+      id: toInt(row.id),
+      function_id: toInt(row.function_id),
+    });
   }
   for (const row of receipts.rows) {
     attachments.push({ type: "receipt", id: toInt(row.id), function_id: toInt(row.function_id) });
@@ -85,9 +91,10 @@ export const listReceiptBundlesForWorkflow = async (workflowId: string) => {
     blob_sha256: string;
     wf_uuid: string;
     function_id: string | number;
-  }>("select id, kind, blob_sha256, wf_uuid, function_id from receipt_bundle where wf_uuid = $1 order by function_id", [
-    workflowId,
-  ]);
+  }>(
+    "select id, kind, blob_sha256, wf_uuid, function_id from receipt_bundle where wf_uuid = $1 order by function_id",
+    [workflowId],
+  );
 
   return result.rows.map((row) => ({
     id: toInt(row.id),
