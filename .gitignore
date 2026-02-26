@@ -6,6 +6,7 @@ coverage/
 .env
 .fnox/
 mise.local.toml
+AGENTS.local.md
 .DS_Store
 *.log
 

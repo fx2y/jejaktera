@@ -1,0 +1,20 @@
+graph TD
+  M[mise run] --> F[fnox exec]
+  F --> DBOS[DBOS TS v4 Workflow Engine]
+  DBOS --> PG[(Postgres 18.2 + Vector + BM25)]
+  DBOS --> S3[SeaweedFS S3]
+  DBOS --> UI[Vite/React UI :13000]
+  
+  subgraph Verification Rings
+    R0[R0: Fast / No-Docker / Unit]
+    R1[R1: Docker / Int / DBOS Check]
+    R2[R2: Chaos / Perf / Fixtures]
+  end
+
+  PG --- PGV[pgvector v0.8.1]
+  PG --- PGT[pg_textsearch v0.5.1]
+  
+  M --> B[mise run bootstrap]
+  B --> I[Infra Setup]
+  B --> D[DB Migrate]
+  B --> S[Smoke Test]
