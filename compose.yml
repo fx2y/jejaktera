@@ -26,6 +26,59 @@ services:
       - "18888:8888"
       - "17333:7333"
 
+  weed-master:
+    image: chrislusf/seaweedfs:4.13
+    profiles: ["weed-split"]
+    command: ["master", "-ip=weed-master", "-ip.bind=0.0.0.0", "-metricsPort=9324"]
+    ports:
+      - "29333:9333"
+      - "29324:9324"
+
+  weed-volume:
+    image: chrislusf/seaweedfs:4.13
+    profiles: ["weed-split"]
+    depends_on: [weed-master]
+    command:
+      [
+        "volume",
+        "-ip=weed-volume",
+        "-master=weed-master:9333",
+        "-ip.bind=0.0.0.0",
+        "-port=8080",
+        "-metricsPort=9325",
+      ]
+    ports:
+      - "28080:8080"
+      - "29325:9325"
+
+  weed-filer:
+    image: chrislusf/seaweedfs:4.13
+    profiles: ["weed-split"]
+    depends_on: [weed-master, weed-volume]
+    command:
+      ["filer", "-ip=weed-filer", "-master=weed-master:9333", "-ip.bind=0.0.0.0", "-metricsPort=9326"]
+    ports:
+      - "28888:8888"
+      - "29326:9326"
+
+  weed-s3:
+    image: chrislusf/seaweedfs:4.13
+    profiles: ["weed-split"]
+    depends_on: [weed-master, weed-volume, weed-filer]
+    command:
+      [
+        "s3",
+        "-filer=weed-filer:8888",
+        "-ip.bind=0.0.0.0",
+        "-s3.config=/etc/seaweedfs/s3.conf",
+        "-metricsPort=9327",
+      ]
+    volumes:
+      - ./infra/seaweed/s3.conf:/etc/seaweedfs/s3.conf:ro
+    ports:
+      - "28333:8333"
+      - "29327:9327"
+
   otel:
     image: otel/opentelemetry-collector-contrib:0.121.0
     profiles: ["otel"]
