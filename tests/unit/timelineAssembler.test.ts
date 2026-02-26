@@ -25,8 +25,24 @@ describe("timeline assembler", () => {
     ]);
 
     expect(graph.nodes).toEqual([
-      { id: "wf-1:0", label: "upsert_artifact", status: "DONE" },
-      { id: "wf-1:1", label: "record_side_effect", status: "DONE" },
+      {
+        id: "wf-1:0",
+        label: "upsert_artifact",
+        status: "DONE",
+        output: null,
+        error: null,
+        started_at_epoch_ms: undefined,
+        completed_at_epoch_ms: undefined,
+      },
+      {
+        id: "wf-1:1",
+        label: "record_side_effect",
+        status: "DONE",
+        output: null,
+        error: null,
+        started_at_epoch_ms: undefined,
+        completed_at_epoch_ms: undefined,
+      },
     ]);
     expect(graph.edges).toEqual([{ id: "e:wf-1:0", source: "wf-1:0", target: "wf-1:1" }]);
   });

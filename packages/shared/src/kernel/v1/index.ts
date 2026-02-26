@@ -51,6 +51,10 @@ export const TimelineNodeSchema = z
     id: z.string(),
     label: z.string(),
     status: z.string(),
+    output: z.unknown().nullable().optional(),
+    error: z.unknown().nullable().optional(),
+    started_at_epoch_ms: z.number().int().nullable().optional(),
+    completed_at_epoch_ms: z.number().int().nullable().optional(),
   })
   .strict();
 

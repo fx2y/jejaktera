@@ -4,6 +4,10 @@ export interface TimelineNode {
   id: string;
   label: string;
   status: string;
+  output?: any;
+  error?: any;
+  started_at_epoch_ms?: number | undefined;
+  completed_at_epoch_ms?: number | undefined;
 }
 
 export interface TimelineEdge {
@@ -32,6 +36,10 @@ export const buildTimelineGraph = (
     id: `${workflowId}:${step.function_id}`,
     label: step.function_name,
     status: stepStatus(workflowStatus, step),
+    output: step.output,
+    error: step.error,
+    started_at_epoch_ms: step.started_at_epoch_ms ?? undefined,
+    completed_at_epoch_ms: step.completed_at_epoch_ms ?? undefined,
   }));
 
   const edges = steps.slice(1).map((step, index) => ({
