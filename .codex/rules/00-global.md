@@ -1,19 +1,26 @@
-# Global Rules
-Purpose: maximize determinism, kill flake, preserve velocity.
+# Global Rules (v2)
+Purpose: deterministic systems + compounding quality under live constraints.
 
-## Build/Code
-1. TypeScript ESM only; prefer small pure funcs + thin side-effect edges.
-2. Validate all external input early; bound numerics; fail loud with actionable message.
-3. Keep SQL parameterized (`$1...`); never string-interpolate user input.
-4. Preserve idempotency of write paths; use `upsert`/`on conflict` for dedupe-able effects.
-5. Avoid hidden global state; if singleton needed (pools/server), centralize lifecycle (`start/stop`).
+## Code Style (opinionated)
+1. Architecture: `Pure Core / Effect Shell`. Pure funcs for transforms; effects isolated in routes/repos/workflows.
+2. Types first: no untyped boundary crossing. Parse external input once at edge; pass typed objects inward.
+3. Contract locality: wire DTOs come only from shared schema package; no duplicate shape defs.
+4. State discipline: explicit lifecycle for singletons (`start/stop`), no hidden mutable globals.
+5. SQL discipline: parameterized queries only (`$1..$n`), bounded scans, deterministic ordering.
+6. Idempotency default: dedupe-able writes use `on conflict` or equivalent ledger semantics.
+7. Determinism default: workflow bodies ban nondeterminism/time/randomness; isolate in named steps.
+8. Naming: stable snake_case on wire, stable step names, stable IDs (`workflow_id:function_id`).
+9. UI/API error semantics: fail loud, explicit 4xx for client faults, 5xx for unexpected faults only.
+10. `any` is debt: only temporary interop casts with narrow scope + removal intent.
 
 ## Change Discipline
-1. Fix root cause, not symptom.
-2. No behavioral change without verification update (test or invariant text).
-3. Prefer smallest ring that can prove invariant; escalate only when dependency requires it.
+1. Fix causes, not artifacts.
+2. Behavior delta requires proof delta (lowest viable ring first).
+3. Prefer deletion over dead compatibility layers.
+4. Keep diffs surgical: one concern per change-set when feasible.
 
-## Anti-Patterns (reject)
-1. New orchestration entrypoints outside `mise`.
-2. Retry loops around already-durable workflow steps.
-3. Port/env literals scattered across files (define once, consume many).
+## Forbidden
+1. New orchestration outside `mise`.
+2. Env parsing outside approved boundaries.
+3. Retries wrapped around already durable/step-managed flows.
+4. Undocumented ports/pins/routes appearing ad hoc.

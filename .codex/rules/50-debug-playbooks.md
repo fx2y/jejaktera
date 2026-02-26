@@ -1,10 +1,10 @@
-# Debug Playbooks (symptom -> action)
-1. Ports busy (`5432/8333/8080/3000` style clashes) -> keep reserved map (`55432/18333/18081/13000`), clear listeners, retry.
-2. `psql: command not found` on host -> run DB ops only via `docker compose exec -T pg psql`.
-3. Migration rerun fails on existing constraint -> guard with `pg_constraint` check in `DO $$`.
-4. `pg_textsearch` build/tag failure -> use pinned `v0.5.1`; rebuild custom PG image.
-5. Seaweed S3 auth rejects defaults -> mount `infra/seaweed/s3.conf`, use explicit `accessKey/secretKey`.
-6. DBOS admin port conflict -> ensure `runAdminServer=false`.
-7. CI flake around db reset/check -> enforce serialized R1 flow; no parallel reset+check.
-8. Chaos/test false positives from old workers -> kill process trees (`pkill -P`) + clear port listeners before start.
-9. Workflow side effects duplicated -> enforce `workflow_side_effects` PK `(workflow_id, step_name)` + `on conflict do nothing`.
+# Debug Playbooks (v2, symptom -> probe -> fix -> verify)
+1. Port bind fail -> check `18081/13000/55432/18333` listeners -> kill stale PIDs -> rerun `mise run smoke`.
+2. Env/secret missing -> probe `fnox` + required vars -> start via `mise run ...` (not raw node/pnpm) -> `/healthz` + UI 200.
+3. DB command/tool mismatch -> if host `psql` missing, use container path only -> rerun `mise run db:*`.
+4. Migration rerun break -> inspect constraint/index guards -> patch idempotent SQL -> rerun reset+migrate twice.
+5. OpenAPI drift fail -> regenerate contract snapshot intentionally -> rerun `mise run api:contract` until stable.
+6. Timeline initial 404 after POST -> treat as bounded visibility lag -> poll with timeout -> require terminal status.
+7. Chaos false pass/surprise fail -> clear process tree/listeners first -> rerun `mise run test:chaos` -> require DB proofs.
+8. Duplicate side effects/reexec suspicion -> query `operation_outputs` duplicates + side-effect ledger counts -> enforce dedupe PK + stable retry key (`workflow_id`) -> re-run integration+chaos.
+9. Artifact pane empty on success -> probe `/wf/:id/steps` for artifact id + `/artifact/:id` path -> fix extractor/typing -> verify UI pane + integration.

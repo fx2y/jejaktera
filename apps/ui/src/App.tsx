@@ -10,6 +10,7 @@ import { transformTimelineToFlow } from "./adapters/graphTransform.js";
 import type { FlowNodeData } from "./adapters/graphTransform.js";
 import { extractWorkflowId } from "./adapters/workflowId.js";
 import { applyDagreLayout } from "./utils/dagreLayout.js";
+import { extractArtifactIdsFromSteps } from "./utils/artifactId.js";
 
 const TABS = ["Web", "Docs", "Slides", "Sheets", "Research", "Swarm"];
 
@@ -26,35 +27,6 @@ declare global {
 const config: AppConfig = window.__APP_CONFIG__ || { apiBaseUrl: "http://127.0.0.1:18081" };
 
 type ViewState = "idle" | "loading" | "success" | "error";
-
-const toArtifactId = (value: unknown): number | null => {
-  if (typeof value === "number" && Number.isInteger(value) && value > 0) return value;
-  if (typeof value === "string") {
-    const parsed = Number.parseInt(value, 10);
-    if (Number.isInteger(parsed) && parsed > 0) return parsed;
-  }
-  if (value && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    return (
-      toArtifactId(record.artifact_id) ??
-      toArtifactId(record.artifactId) ??
-      toArtifactId(record.id) ??
-      null
-    );
-  }
-  return null;
-};
-
-const extractArtifactIdsFromSteps = (steps: StepsRes["steps"]): number[] => {
-  const ids = new Set<number>();
-  for (const step of steps) {
-    const artifactId = toArtifactId(step.output);
-    if (artifactId !== null) {
-      ids.add(artifactId);
-    }
-  }
-  return [...ids];
-};
 
 const parseApiResponse = async (response: Response): Promise<unknown> => {
   const raw = await response.text();

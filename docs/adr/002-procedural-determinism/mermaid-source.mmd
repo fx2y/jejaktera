@@ -1,0 +1,49 @@
+graph TD
+    subgraph Spec-0_Knowledge_Kernel [Spec-0: SQLite Knowledge Kernel]
+        DB0[00-learnings.sqlite]
+        DB2[02-htn.sqlite]
+        DB_T[02-tasks.sqlite]
+        DB_U[02-tutorial.sqlite]
+    end
+
+    subgraph Core_Architecture [Core Architecture: Pure Core / Effect Shell]
+        PC[Pure Core: Shared DTO / Kernel v1]
+        ES[Effect Shell: API / UI / Infrastructure]
+    end
+
+    subgraph Procedural_Invariants [Procedural Invariants: HTN]
+        P0[P0: Route Surface Delta]
+        P1[P1: Shared DTO Extraction]
+        P2[P2: Timeline DAG Assembly]
+        P3[P3: Kernel Conformance]
+        P4[P4: UI Poll Loop Discipline]
+    end
+
+    DB2 --> P0
+    DB2 --> P1
+    DB2 --> P2
+    DB2 --> P3
+    DB2 --> P4
+
+    P1 --> PC
+    P0 --> ES
+    P2 --> ES
+    P3 --> ES
+    P4 --> ES
+
+    subgraph Evidence_Ledger [Evidence Ledger: Task Fixes G01-G19]
+        G_T[Timeline Status / 404 / Falsy / Contiguity]
+    end
+
+    DB_T --> G_T
+    G_T --> ES
+
+    subgraph Personas_Tutorials [Personas & Tutorials]
+        S_BOOT[S0001-S0008: Bootstrap / UP / Migrate / Build]
+        S_DEMO[S0101-S0102: Demo / Workflow ID Capture]
+    end
+
+    DB_U --> S_BOOT
+    DB_U --> S_DEMO
+    S_BOOT --> ES
+    S_DEMO --> ES

@@ -5,14 +5,20 @@ paths:
   - tests/unit/**
   - tests/integration/**
 ---
-# API + DBOS Rules
-1. `config/env.ts` is the only env parsing boundary; other modules consume typed `env`.
-2. DBOS config invariants: `systemDatabaseUrl` set, `runAdminServer=false`, single launch/shutdown path.
-3. Workflow steps touching external systems must be idempotent and deduped (`workflow_id + step_name` semantics).
-4. HTTP inside steps uses no-retry client; exactly one outbound attempt per step execution.
-5. API contracts: validate req body/query, return explicit 4xx for client errors, reserve 5xx for unexpected faults.
-6. Query endpoints must clamp limits (`timeline<=200`, `search<=50` style caps).
-7. Route/shape change requires `apps/api/src/contracts/openapi.ts` + `apps/api/openapi.json` sync (`api:contract` gate).
-8. DBOS truth checks rely on `dbos.workflow_status` + `dbos.operation_outputs`; do not replace with mocks in integration.
-9. Kernel API frozen: only 5 endpoints (`/wf/:type`, `/wf/:id/timeline`, `/wf/:id/steps`, `/artifact/:id`, `/wf/:id/receipts`); snake_case only.
-10. Timeline endpoint must reconstruct DAG solely from DBOS system tables (no app-local state).
+# API + DBOS Rules (v2)
+1. Env boundary is singular: parse env only in `config/env.ts`; consume typed `env` elsewhere.
+2. Bootstrap invariant: DBOS config sets system DB URL, `runAdminServer=false`, one launch/shutdown path.
+3. Public kernel v1 surface is frozen to 5 endpoints only:
+   `POST /wf/:type`, `GET /wf/:id/timeline`, `GET /wf/:id/steps`, `GET /artifact/:id`, `GET /wf/:id/receipts`.
+4. Wire contract is strict snake_case DTO from shared package; no route-local ad hoc parse/cast.
+5. Start endpoint returns immediately with `{workflow_id}`; never block on workflow completion.
+6. Status semantics: unknown workflow -> 404 parity across `steps|timeline|receipts`.
+7. Timeline truth: derive DAG only from `dbos.workflow_status` + `dbos.operation_outputs`; no app memory/log state.
+8. Step truth: order by `function_id`; preserve output/error/timestamps/function_name fidelity.
+9. Node identity invariant: `${workflow_id}:${function_id}`; deterministic across calls.
+10. Step safety: external-effect steps idempotent by `(workflow_id, step_name)` ledger semantics.
+11. HTTP in steps is single-attempt (no retry loops) to prevent retry storms.
+12. Determinism invariant: workflow body bans nondeterministic APIs; step names must be explicit/stable.
+13. Query bounds mandatory for list/timeline-like routes; reject/clip unbounded input.
+14. Any route/shape change requires synchronized `openapi.ts` + `openapi.json` via `api:contract` gate.
+15. Kernel expansion policy: no new v1 endpoint; additive behavior must be versioned (`v2`/flag) with migration tests.
