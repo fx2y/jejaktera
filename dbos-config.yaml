@@ -5,6 +5,10 @@ runAdminServer: false
 system_database_url: ${DBOS_SYSTEM_DATABASE_URL}
 queues:
   - name: default
+  - name: qa
+  - name: fde-q
+  - name: test-queue
+  - name: test-partition-queue
 runtimeConfig:
   start:
     - node dist/main.js

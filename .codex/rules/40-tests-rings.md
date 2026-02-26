@@ -7,18 +7,21 @@ paths:
   - scripts/perf-budgets.sh
   - scripts/check-receipts-golden.ts
   - scripts/fixtures-refresh.sh
+  - scripts/evidence-bundle.sh
 ---
-# Test + Ring Rules (v2)
-1. Rings are hard policy: R0 fast/no-docker, R1 serialized docker-int, R2 chaos+perf+fixtures.
-2. Ring budgets are targets with enforcement: R0 `<=30s`, R1 `<=3m`, R2 `<=10m`.
-3. R1 order is immutable: `verify -> test:int -> dbos:tables:check -> receipts:golden`.
-4. Use poll-with-timeout for async convergence; blind sleep is anti-pattern.
-5. Startup race invariant: timeline pollers tolerate bounded initial 404 visibility lag.
-6. Contract gates must include positive + negative matrix (explicit 4xx/404 semantics).
-7. Durability evidence must be DB-backed, not HTTP-only.
-8. Required DB proofs for workflow durability:
-   `dbos.operation_outputs` contiguous `function_id`, zero duplicate `function_id`, expected user-step ordering.
-9. Exactly-once side effects proof uses `workflow_side_effects` counts per phase-specific step name.
-10. Chaos harness must clear stale listeners/process trees before run; ghost workers invalidate evidence.
-11. `api:contract`, fixture checks, and receipt golden checks are release gates, not documentation extras.
-12. Any behavioral fix/regression closes only with lowest-ring test reinforcement plus invariant text update.
+# Test + Ring Rules (v3)
+1. Rings are hard policy: R0=`fast/no-docker`, R1=`serialized docker-int`, R2=`serialized chaos+perf+fixtures`.
+2. Time budgets are enforced targets: R0 `<=30s`, R1 `<=3m`, R2 `<=10m`.
+3. Gate order is immutable:
+   `verify: fmt -> lint -> type -> test:unit -> api:contract`
+   `ci: verify -> test:int -> dbos:tables:check -> receipts:golden`
+4. Live-only proof rule: durability/contract gates must exercise live API+DB; fixture-only or mock-only claims are insufficient.
+5. No skip-pass/warn-pass: missing evidence is hard fail.
+6. Async convergence via poll-with-timeout; blind sleeps are anti-pattern.
+7. Contract suites must include positive + negative matrices (400/404 semantics, snake_case rejection).
+8. Durability proofs require DB evidence: contiguous `function_id`, zero duplicate `function_id`, expected user-step ordering (allowing DBOS system steps explicitly).
+9. Exactly-once proof requires `workflow_side_effects` counts by phase-specific step names.
+10. Payload discipline proof requires bounded `operation_outputs` payload size (pointer-only expectation).
+11. Provenance proof requires metadata rows map to DBOS provenance keys and global orphan count remains zero.
+12. Release evidence gates are mandatory: `api:contract`, `receipts:golden`, `evidence:bundle`.
+13. Any regression fix closes only with `code + lowest-ring test + invariant text delta`; incidents also require playbook delta.

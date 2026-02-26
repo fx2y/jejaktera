@@ -9,16 +9,24 @@ api_port="$(printf '%s' "$api_base_url" | sed -E 's|^https?://[^:]+:([0-9]+).*$|
 
 clear_port_listeners() {
   local port="$1"
+  echo "Clearing port $port..."
   local pids
   pids="$(lsof -ti :"$port" || true)"
-  if [ -z "$pids" ]; then
-    return 0
+  if [ -n "$pids" ]; then
+    for pid in $pids; do
+      pkill -P "$pid" >/dev/null 2>&1 || true
+      kill -9 "$pid" >/dev/null 2>&1 || true
+    done
+    
+    # Wait for port to be free
+    for _ in $(seq 1 20); do
+      if ! lsof -ti :"$port" >/dev/null 2>&1; then
+        return 0
+      fi
+      sleep 0.5
+    done
+    echo "Warning: Port $port still occupied after kill"
   fi
-
-  for pid in $pids; do
-    pkill -P "$pid" >/dev/null 2>&1 || true
-    kill -9 "$pid" >/dev/null 2>&1 || true
-  done
 }
 
 cleanup() {

@@ -6,15 +6,16 @@ paths:
   - scripts/db-*.sh
   - scripts/lib/db-utils.sh
 ---
-# Data + Infra Rules (v2)
-1. DB ops use containerized psql only: `docker compose exec -T pg psql` (via scripts/mise/fnox).
-2. Host `psql` dependency is forbidden for project workflows.
-3. Postgres contract is pinned: custom `18.2` image + `vector` + `pg_textsearch`.
-4. Extension/image version shifts require explicit policy + migration/test delta.
-5. Migrations are rerunnable/idempotent: guard DDL (`if not exists`, `pg_constraint` checks).
-6. Reserved port map is reproducibility contract; resolve collisions by coordinated remap, never local hacks.
-7. Seaweed S3 runs with explicit auth config (dev keypair included) for deterministic API behavior.
-8. Fast reset strategy: drop/recreate `public` + `dbos` schemas; prefer schema reset over container churn.
-9. Side-effect ledger semantics are invariant: uniqueness on `(workflow_id, step_name)` + dedupe insert path.
-10. DB driver edge cases are normalized at repo boundary (e.g., BIGINT string -> typed value).
-11. Artifact dual-table migration invariant: legacy `artifact` must be renamed before any `artifact_legacy` create path; reruns must avoid table-name collisions.
+# Data + Infra Rules (v3)
+1. DB operations use containerized `psql` only (`docker compose exec -T pg psql`) via sanctioned scripts/tasks.
+2. Runtime+infra pins are hard: postgres `18.2`, `pgvector 0.8.1`, `pg_textsearch 0.5.1`; drift (including apt patch creep) is forbidden.
+3. Seaweed S3 runs with explicit auth config; anonymous/default drift forbidden.
+4. Reserved port map is reproducibility contract; no local one-off remaps.
+5. Migrations are rerunnable/idempotent (`if exists/not exists`, guard checks) and fail-loud on ambiguous state.
+6. Artifact migration invariant: rename legacy artifact before creating `artifact_legacy`; if both tables are non-empty, abort for manual reconcile.
+7. Immutable substrate: metadata tables are append-only (trigger-enforced no update/delete).
+8. Metadata idempotency: uniqueness on `(wf_uuid,function_id)` + insert-on-conflict + conflict-shape verification.
+9. Side-effect ledger invariant: uniqueness on `(workflow_id,step_name)` with dedupe-safe insert path.
+10. Read normalization at repo boundary (e.g., BIGINT string coercion) to keep DTO typing stable.
+11. Fast reset strategy: schema reset (`public` + `dbos`) preferred over container churn.
+12. Cross-db provenance/orphan proof is two-phase (app DB + dbos DB); single cross-join assumptions are forbidden.

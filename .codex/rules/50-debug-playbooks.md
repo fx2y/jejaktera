@@ -1,14 +1,15 @@
-# Debug Playbooks (v2, symptom -> probe -> fix -> verify)
-1. Port bind fail -> check `18081/13000/55432/18333` listeners -> kill stale PIDs -> rerun `mise run smoke`.
-2. Env/secret missing -> probe `fnox` + required vars -> start via `mise run ...` (not raw node/pnpm) -> `/healthz` + UI 200.
-3. DB command/tool mismatch -> if host `psql` missing, use container path only -> rerun `mise run db:*`.
-4. Migration rerun break -> inspect constraint/index guards -> patch idempotent SQL -> rerun reset+migrate twice.
-5. OpenAPI drift fail -> regenerate contract snapshot intentionally -> rerun `mise run api:contract` until stable.
-6. Timeline initial 404 after POST -> treat as bounded visibility lag -> poll with timeout -> require terminal status.
-7. Chaos false pass/surprise fail -> clear process tree/listeners first -> rerun `mise run test:chaos` -> require DB proofs.
-8. Duplicate side effects/reexec suspicion -> query `operation_outputs` duplicates + side-effect ledger counts -> enforce dedupe PK + stable retry key (`workflow_id`) -> re-run integration+chaos.
-9. Artifact pane empty on success -> probe `/wf/:id/steps` for artifact id + `/artifact/:id` path -> fix extractor/typing -> verify UI pane + integration.
-10. Artifact fetch returns wrong row/receipt after migration -> probe same `id` across `artifact` and `artifact_legacy` + confirm v2-first lookup -> fix read precedence and persist `receipt_id` on v2 writes -> verify with unit precedence test + `/artifact/:id` integration assertion.
-11. Mutation of metadata fails with "immutable table" -> verify DB triggers in `migrations/001_bootstrap.sql` -> ensure only append-only operations are used in repos/workflows -> rerun `tests/integration/immutability.int.test.ts`.
-12. Large payload in operation_outputs -> probe `dbos.operation_outputs` for size > 1KB -> ensure step returns only `BlobRef` (pointer) not raw buffer -> rerun `tests/integration/payloadDiscipline.int.test.ts`.
-13. Missing provenance link (metadata exists but no op_output) -> probe `wf_uuid` and `function_id` in metadata tables vs `dbos.operation_outputs` -> ensure `requireProvenance` guard is called before metadata write -> rerun `scripts/test-chaos.ts` for provenance proof.
+# Debug Playbooks (v3: symptom -> probe -> fix -> verify)
+1. `Port bind fail` -> `lsof -ti :18081,:13000,:55432,:18333` -> kill stale PIDs -> `mise run smoke`.
+2. `Env/secret missing` -> run via `mise run x -- 'env | rg DATABASE_URL|DBOS_SYSTEM_DATABASE_URL|SEAWEED_S3_ENDPOINT'` -> start only through `mise run ...` -> `/healthz` + UI 200.
+3. `DB command/tool mismatch` -> detect host-psql usage -> route through `mise run db:*` only -> `mise run dbos:tables:check`.
+4. `Migration rerun break` -> inspect guard blocks in `migrations/001_bootstrap.sql` -> make DDL idempotent/fail-loud -> run reset+migrate twice.
+5. `OpenAPI gate red` -> compare generated spec vs snapshot -> regenerate intentionally only -> `mise run api:contract` + freeze unit tests green.
+6. `Timeline 404 right after POST` -> treat as bounded visibility lag -> poll with timeout to terminal state -> confirm `SUCCESS|ERROR` not stuck.
+7. `Queue behavior drift` -> diff `dbos-config.yaml` vs `apps/api/src/dbosInit.ts` queue set -> resync both authorities -> rerun integration queue matrix.
+8. `Duplicate side effects/reexec` -> query duplicates in `dbos.operation_outputs` + `workflow_side_effects` counts -> enforce stable `workflow_id` + ledger uniqueness -> rerun integration+chaos.
+9. `Artifact returns wrong row` -> probe same id in `artifact` and `artifact_legacy` -> enforce v2-first lookup and canonical `receipt_id` -> verify `/artifact/:id` integration.
+10. `Metadata orphan/provenance failure` -> audit `wf_uuid,function_id` rows vs `dbos.operation_outputs` in two-phase probe -> route writes through `requireProvenance` -> rerun chaos + db proofs.
+11. `operation_outputs payload too large` -> query output lengths -> move payload to S3/blob_ref and return pointer only -> rerun payload discipline test.
+12. `Chaos flaky` -> clear listeners/process trees before run -> rerun `mise run test:chaos` twice -> require identical pass signals.
+13. `Escape hatch quoting broken` -> verify `.mise.toml` task `x` uses `fnox exec -- bash -lc` -> use `mise run x -- '<cmd>'` -> `mise run x -- 'echo x-ok'`.
+14. `Evidence says green but unverifiable` -> inspect latest `evidence/bundle-*/evidence.json` command exits -> rebuild via `mise run evidence:bundle` -> require rings derived from command exit codes + SQL snapshot.

@@ -6,9 +6,21 @@ API_BASE_URL="${API_BASE_URL:-http://127.0.0.1:18081}"
 API_PORT="$(printf '%s' "$API_BASE_URL" | sed -E 's|^https?://[^:]+:([0-9]+).*$|\1|')"
 
 clear_listeners() {
+  local port="${1:-$API_PORT}"
+  echo "Clearing listeners on port $port..."
   local pids
-  pids="$(lsof -ti :"$API_PORT" || true)"
-  [ -z "$pids" ] || kill -9 $pids >/dev/null 2>&1 || true
+  pids="$(lsof -ti :"$port" || true)"
+  if [ -n "$pids" ]; then
+    kill -9 $pids >/dev/null 2>&1 || true
+    # Wait for port to be free
+    for _ in $(seq 1 20); do
+      if ! lsof -ti :"$port" >/dev/null 2>&1; then
+        return 0
+      fi
+      sleep 0.5
+    done
+    echo "Warning: Port $port still occupied after kill"
+  fi
 }
 
 cleanup() {
