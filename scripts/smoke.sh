@@ -42,12 +42,13 @@ mise run ui:start >/tmp/jejaktera-ui-smoke.log 2>&1 &
 ui_pid="$!"
 
 for _ in $(seq 1 60); do
-  if curl -fsS "${api_base_url}/healthz" >/dev/null; then
+  if curl -fsS "${api_base_url}/healthz" >/dev/null 2>&1; then
     break
   fi
   sleep 1
 done
 
+# Terminal check: fail if still not healthy
 curl -fsS "${api_base_url}/healthz" >/dev/null
 curl -fsS "http://127.0.0.1:${ui_port}" >/dev/null
 

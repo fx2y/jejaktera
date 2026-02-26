@@ -122,8 +122,7 @@ run = "pnpm -w perf:budgets"
 run = "bash scripts/fixtures-refresh.sh"
 
 [tasks.nightly]
-depends = [{ task = "test:chaos" }, { task = "perf:budgets" }, { task = "fixtures:refresh" }]
-run = "echo ring2 complete"
+run = "mise run test:chaos && mise run perf:budgets && mise run fixtures:refresh && echo ring2 complete"
 
 [tasks."watch:unit"]
 run = "mise watch test:unit"

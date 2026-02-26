@@ -90,7 +90,11 @@ const findForbiddenWorkflowCalls = (
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const owner = node.expression.expression.getText(sourceFile);
       const method = node.expression.name.getText(sourceFile);
-      if ((owner === "Date" && method === "now") || (owner === "Math" && method === "random")) {
+      if (
+        (owner === "Date" && method === "now") ||
+        (owner === "Math" && method === "random") ||
+        (owner === "crypto" && (method === "randomUUID" || method === "randomBytes"))
+      ) {
         findings.push(
           `${sourceFile.fileName}:${getLine(sourceFile, node.getStart(sourceFile))} uses ${owner}.${method}`,
         );

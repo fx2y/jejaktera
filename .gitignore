@@ -12,6 +12,13 @@ AGENTS.local.md
 
 *.tsbuildinfo
 fnox.toml
+.biome_cache
+evidence/
+.vscode/
+.idea/
+*.swp
+*.bak
+*~
 
 # Spec filtering (intentional project structure)
 spec-*/

@@ -188,7 +188,9 @@ const main = async (): Promise<void> => {
        union all
        select 'blob_ref' as table_name, wf_uuid, function_id from blob_ref where wf_uuid = $1
        union all
-       select 'receipt_bundle' as table_name, wf_uuid, function_id from receipt_bundle where wf_uuid = $1`,
+       select 'receipt_bundle' as table_name, wf_uuid, function_id from receipt_bundle where wf_uuid = $1
+       union all
+       select 'derivation' as table_name, wf_uuid, function_id from derivation where wf_uuid = $1`,
       [workflowId],
     );
 
